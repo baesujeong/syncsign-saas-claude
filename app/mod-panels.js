@@ -160,8 +160,36 @@ const WALL_FILTERS=[['all','전체'],['live','송출 중'],['scheduled','예약'
 WALLS.forEach(w=>{if(!w.tiles){w.gw=w.cols;w.gh=w.rows;w.tiles=w.cells.map((id,i)=>({ps:[id],x:i%w.cols,y:Math.floor(i/w.cols),w:1,h:1}));}});
 /* 데모: 잠실 미디어월은 화면별 콘텐츠 편성 사용 중 (일정은 월 단위 · 콘텐츠는 화면별) */
 WALLS[0].cm={[WALLS[0].cells[0]]:'T:t1',[WALLS[0].cells[1]]:'L:c2',[WALLS[0].cells[2]]:'L:c1',[WALLS[0].cells[3]]:'L:c12'};
+/* [MOCK DATA] 여러 매장 통합 비디오월 데모 — 영역마다 서로 다른 매장 화면을 연결.
+   상태·편성(status/unsch)은 건드리지 않아 화면 관리 상단 통계에 영향이 없다.
+   TODO(API): WALLS 서버 조회로 대체 */
+(()=>{
+ const free=(nm,n)=>{const s=storeByName(nm);return s?panelsOf(s.id).filter(p=>!p.wall&&p.stb&&p.status==='on').slice(0,n):[];};
+ const a=free('건대입구점',3),b=free('목동점',2),c=free('노원역점',2);
+ if(a.length<3||b.length<2||c.length<2)return;
+ const id='w'+(WALLS.length+1);
+ const tiles=[{x:0,y:0,w:1,h:1,ps:[a[0].id,b[0].id]},{x:1,y:0,w:1,h:1,ps:[a[1].id,c[0].id]},{x:0,y:1,w:2,h:1,ps:[a[2].id,b[1].id,c[1].id]}];
+ const cells=tiles.flatMap(t=>t.ps);
+ [...a,...b,...c].forEach(p=>{p.wall=id;});
+ WALLS.push({id,name:'서울 동부 통합 미디어월',store:null,gw:2,gh:2,rows:2,cols:2,tiles,cells,content:'c5',schedN:3,orient:'가로형',broadcast:true,sd:'2026-08-13',ed:null,stime:'10:00',etime:'22:00',
+  cm:{[a[0].id]:'L:c2',[b[0].id]:'L:c2',[a[1].id]:'L:c1',[c[0].id]:'L:c1',[a[2].id]:'T:t1',[b[1].id]:'T:t1',[c[1].id]:'T:t1'}});
+})();
 /* 영역별 표시 콘텐츠: 영역에 연결된 화면들은 같은 콘텐츠(w.cm) — 첫 화면 기준으로 읽고, 없으면 월 공통 콘텐츠 */
-const wallTileContent=(w,t)=>{const pid=t.ps&&t.ps[0];return (w.cm&&pid&&w.cm[pid]&&contentOf(w.cm[pid]))||contentOf(w.content);};
+const wallTileRef=(w,t)=>{const pid=t.ps&&t.ps[0];return (w.cm&&pid&&w.cm[pid])||w.content;};
+const wallTileContent=(w,t)=>contentOf(wallTileRef(w,t));
+/* 화면 → 소속 비디오월 영역. 저장된 연결(p.wall + w.tiles[].ps)로만 판정하고 다른 비디오월은 보지 않는다.
+   비디오월 구성 화면은 항상 한 영역에 연결된다(cells = tiles[].ps 합집합). t=null 은 데이터 불일치 방어용.
+   TODO(API): 영역 ID(wall_area_id)가 내려오면 ID로 매칭하고, 번호(no)는 표시용으로만 계산 */
+function panelWallArea(p){
+ const w=p&&p.wall?WALLS.find(x=>x.id===p.wall):null;if(!w)return null;
+ const t=wallTiles(w).find(t=>(t.ps||[]).includes(p.id))||null;
+ return {w,t,no:t?wallAreaNo(w,t):0};
+}
+/* 비디오월 구성 화면의 표시용 뷰 모델 — 콘텐츠는 영역 콘텐츠, 편성 여부는 비디오월 일정 기준.
+   원본 화면 데이터(p.content·p.unsch)는 그대로 두어 상단 통계 집계에 영향을 주지 않는다. */
+const wallPanelView=(p,a)=>({...p,content:a.t?wallTileRef(a.w,a.t):p.content,unsch:!wallSchedN(a.w)});
+/* 영역 배지 — 기존 회색 Badge(구 '비디오월 N×N' 자리)로 '영역 N' */
+const areaBadge=a=>a.t?`<span class="badge badge-gray">영역 ${a.no}</span>`:'';
 /* 비디오월 구성은 여러 매장의 화면을 연결할 수 있어 매장은 연결 화면에서 계산한다(미지정 화면은 null) */
 const wallStoreIds=w=>[...new Set((w.cells||[]).map(id=>panelOf(id)?.store??null))];
 const wallStoreLabel=(w,html)=>{const ss=wallStoreIds(w);if(!ss.length)return html?storeHtml(null):NO_STORE;
@@ -359,11 +387,11 @@ const thumbHtml=(p,big,fav='',forceWall)=>{
  if(!p.stb)return tl('')+`<div class="offmsg">${stbOffIcon.replace('<svg ',`<svg width="${big?26:20}" height="${big?26:20}" `)}셋탑 미연결 · 연결하면 송출을 시작해요</div>`;
  if(p.status==='off')return tl('')+`<div class="offmsg"><svg width="${big?26:20}" height="${big?26:20}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M1 1l22 22M9 9a5 5 0 0 0-1.5 3.5M5.5 5.6A9 9 0 0 0 3 12.4m13.4 3.1A5 5 0 0 0 15 9M18.5 18.4A9 9 0 0 0 21 11.6"/></svg>신호 없음 · ${ago(p.lastMin)}</div>`;
  if(p.unsch)return tl('')+`<div class="offmsg">${calXIcon.replace('<svg ',`<svg width="${big?26:20}" height="${big?26:20}" `)}편성된 일정 없음</div>`;
- const c=contentOf(p.content);
- return `<span class="cname">${c.name}</span>
-  ${tl(`<span class="live"><span class="dot on"></span>연결됨</span>`)}`;
+ const c=contentOf(p.content),live=tl(`<span class="live"><span class="dot on"></span>연결됨</span>`);
+ return c?`<span class="cname">${c.name}</span>
+  ${live}`:live; /* 콘텐츠 없음 — 연결 상태만 */
 };
-const thumbBg=p=>!p.stb?'#1B212B':p.status==='off'?'#14181F':p.unsch?'#1B212B':contentOf(p.content).g;
+const thumbBg=p=>!p.stb?'#1B212B':p.status==='off'?'#14181F':p.unsch?'#1B212B':contentOf(p.content)?.g||'#14181F';
 
 /* ═══════════ 필터/정렬 ═══════════ */
 function baseFiltered(){
@@ -383,7 +411,9 @@ function baseFiltered(){
  if(flt.status==='off')arr=arr.filter(p=>p.status==='off'&&p.stb);
  if(flt.status==='unsch')arr=arr.filter(p=>p.unsch);
  if(flt.tags.length)arr=arr.filter(p=>flt.tags.some(t=>p.tags.includes(t)));
- if(flt.q){const q=flt.q.toLowerCase();arr=arr.filter(p=>p.name.toLowerCase().includes(q)||storeName(p.store).toLowerCase().includes(q)||(p.content&&contentOf(p.content).name.toLowerCase().includes(q)));}
+ /* 콘텐츠 검색은 화면에 표시되는 콘텐츠 기준 — 비디오월 구성 화면은 영역 콘텐츠 */
+ const shownContent=p=>{const a=panelWallArea(p);return contentOf(a?wallPanelView(p,a).content:p.content);};
+ if(flt.q){const q=flt.q.toLowerCase();arr=arr.filter(p=>p.name.toLowerCase().includes(q)||storeName(p.store).toLowerCase().includes(q)||shownContent(p)?.name.toLowerCase().includes(q));}
  return arr;
 }
 function sorted(arr){
@@ -539,16 +569,17 @@ function renderList(){
   $('#pgrid').hidden=false;$('#ptable-wrap').hidden=true;
   $('#pgrid').innerHTML=slice.map(p=>{
    if(p.wall&&!flt.wall)return wallCardHtml(WALLS.find(w=>w.id===p.wall),p);
-   if(p.wall){/* 비디오월 선택 시 구성 화면 — 비디오월 카드와 동일 스타일(개별 상태·비디오월 N×N·⋯ 비디오월 정보) */
-    const w=WALLS.find(x=>x.id===p.wall);
+   if(p.wall){/* 비디오월 선택 시 구성 화면 — 비디오월 카드 스타일 유지. 레이아웃·일정은 비디오월 단위 정보라 카드에 반복하지 않고
+               (비디오월 정보 Drawer에서 확인), 카드에는 화면 식별 정보(화면명·매장·영역)만. 연결 상태는 미리보기 좌상단(기존과 동일) */
+    const a=panelWallArea(p),pv=wallPanelView(p,a);
     return `<div class="pcard wall ${checked.has(p.id)?'checked':''}" data-panel="${p.id}">
-     <div class="thumb">${thumbHtml(p,false,'',true)}</div>
+     <div class="thumb">${thumbHtml(pv,false,'',true)}</div>
      <span class="checkbox check ${checked.has(p.id)?'on':''}" data-check="${p.id}" role="checkbox" aria-checked="${checked.has(p.id)}" aria-label="${p.name} 선택">${IC.check}</span>
      <button class="fav ${p.fav?'on':''}" data-fav="${p.id}" aria-label="즐겨찾기">${p.fav?IC.star:IC.starO}</button>
      <div class="body">
       <div class="nm">${p.name}</div>
       <div class="sub">${storeHtml(p.store)} · ${!p.stb?'셋탑 연결 대기':ago(p.lastMin)}</div>
-      <div class="badges"><div class="badge-row"><span class="badge badge-gray">비디오월 ${(w.gw||w.cols)}×${(w.gh||w.rows)}</span>${!p.stb?`<span class="badge badge-amber">셋탑 미연결</span>`:p.unsch?'<span class="badge badge-amber">미편성</span>':`<span class="badge badge-gray">일정 ${p.schedN}건</span>`}</div><button class="icon-btn card-more" data-pmenu="${p.id}" aria-label="화면 관리">${IC.dots}</button></div>
+      <div class="badges"><div class="badge-row">${areaBadge(a)}</div><button class="icon-btn card-more" data-pmenu="${p.id}" aria-label="화면 관리">${IC.dots}</button></div>
      </div></div>`;
    }
    return `<div class="pcard ${checked.has(p.id)?'checked':''}" data-panel="${p.id}">
@@ -563,6 +594,7 @@ function renderList(){
   }).join('')||`<div style="grid-column:1/-1">${PANELS.length===0?noPanelEmptyHtml():flt.q?searchEmptyHtml(flt.q):`<div class="empty"><b>조건에 맞는 화면이 없어요</b><span>필터를 바꿔보세요.</span></div>`}</div>`;
  }else{
   $('#pgrid').hidden=true;$('#ptable-wrap').hidden=false;
+  $('#th-area').hidden=!flt.wall;$('#th-sched').hidden=!!flt.wall; /* 비디오월 보기: 일정 열 → 영역 열 */
   $('#ptbody').innerHTML=slice.map(p=>{
    if(p.wall&&!flt.wall){const w=WALLS.find(w=>w.id===p.wall);
     /* 비디오월도 일반 화면과 동일한 정보 표시(상태·미리보기·현재콘텐츠·일정·업데이트) — 대표 화면(p) 기준. 화면명 옆 레이아웃 배지만 유지 */
@@ -579,19 +611,20 @@ function renderList(){
     <td>${wallSchedN(w)>0?`<span class="num">${wallSchedN(w)}건</span>`:'<span class="badge badge-amber">미편성</span>'}</td>
     <td class="num" style="color:var(--text-3)">${ago(p.lastMin)}</td>
     <td><button class="icon-btn" data-wallmenu="${w.id}">${IC.dots}</button></td></tr>`}
-   const st=!p.stb?['셋탑 미연결','var(--amber)']:p.status==='on'?(p.unsch?['미편성','var(--amber)']:['온라인','var(--green)']):['오프라인','var(--text-3)'];
-   /* 비디오월 구성 화면(레일에서 비디오월 선택 시)도 화면명 옆에 레이아웃 배지 노출 */
-   const wb=p.wall?WALLS.find(x=>x.id===p.wall):null;
-   const wbadge=wb?` <span class="badge badge-violet">${(wb.gw||wb.cols)}×${(wb.gh||wb.rows)}</span>`:'';
+   /* 비디오월 구성 화면(레일에서 비디오월 선택 시): 일정 열 대신 영역 열. 상태 열은 연결 상태만(편성은 비디오월 단위) */
+   const a=p.wall?panelWallArea(p):null,pv=a?wallPanelView(p,a):p;
+   const st=!p.stb?['셋탑 미연결','var(--amber)']:p.status==='on'?(!a&&p.unsch?['미편성','var(--amber)']:['온라인','var(--green)']):['오프라인','var(--text-3)'];
+   const cur=pv.unsch||p.status==='off'?null:contentOf(pv.content);
    return `<tr class="${checked.has(p.id)?'checked':''}" data-panel="${p.id}">
     <td><span class="checkbox ${checked.has(p.id)?'on':''}" data-check="${p.id}" role="checkbox" aria-checked="${checked.has(p.id)}" aria-label="${p.name} 선택">${IC.check}</span></td>
     <td><span class="tstatus" style="color:${st[1]}"><span class="dot ${!p.stb||p.status!=='on'?'off':'on'}"></span>${st[0]}</span></td>
-    <td><span class="mini-thumb" style="background:${thumbBg(p)}"></span></td>
+    <td><span class="mini-thumb" style="background:${thumbBg(pv)}"></span></td>
     <td class="fav-cell"><button class="fav-col ${p.fav?'on':''}" data-fav="${p.id}" aria-label="즐겨찾기" aria-pressed="${p.fav?'true':'false'}">${IC.likeStar}</button></td>
-    <td><b>${p.name}</b>${wbadge}</td>
+    <td><b>${p.name}</b></td>
     <td>${storeHtml(p.store)}</td>
-    <td>${p.unsch||p.status==='off'?'<span style="color:var(--text-3)">—</span>':contentOf(p.content).name}</td>
-    <td>${p.unsch?'<span class="badge badge-amber">미편성</span>':`<span class="num">${p.schedN}건</span>`}</td>
+    ${a?`<td>${areaBadge(a)}</td>`:''}
+    <td>${cur?cur.name:'<span style="color:var(--text-3)">—</span>'}</td>
+    ${a?'':`<td>${p.unsch?'<span class="badge badge-amber">미편성</span>':`<span class="num">${p.schedN}건</span>`}</td>`}
     <td class="num" style="color:var(--text-3)">${ago(p.lastMin)}</td>
     <td><button class="icon-btn" data-pmenu="${p.id}">${IC.dots}</button></td></tr>`;
   }).join('')||`<tr><td colspan="10">${PANELS.length===0?noPanelEmptyHtml():flt.q?searchEmptyHtml(flt.q):`<div class="empty"><b>조건에 맞는 화면이 없어요</b><span>필터를 바꿔보세요.</span></div>`}</td></tr>`;
@@ -2697,7 +2730,8 @@ const __panelViewsSeen=new Set();
 function panelsSkelShow(){
  const g=$('#pgrid'),tb=$('#ptable-wrap');if(!g&&!tb)return;
  if(view==='grid'&&g){g.hidden=false;if(tb)tb.hidden=true;g.innerHTML=window.LoadUX.skelCards(8,'16/9');}
- else if(tb){tb.hidden=false;if(g)g.hidden=true;tb.innerHTML=`<table class="grid"><tbody>${window.LoadUX.skelRows(6,[0,18,0,44,34,40,28,46,0])}</tbody></table>`;}
+ /* 테이블은 thead·#ptbody 구조를 유지해야 이후 renderList가 채울 수 있으므로 tbody만 스켈레톤으로 덮는다 */
+ else if(tb){tb.hidden=false;if(g)g.hidden=true;$('#th-area').hidden=!flt.wall;$('#th-sched').hidden=!!flt.wall;$('#ptbody').innerHTML=window.LoadUX.skelRows(6,[0,18,0,44,34,40,28,46,0]);}
  setTimeout(()=>{try{renderList();}catch(e){}},window.LoadUX.PAGE_MS);
 }
 /* 뷰 전환 렌더: 그 뷰를 아직 안 봤으면 스켈레톤, 봤으면 즉시 */
