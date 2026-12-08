@@ -107,7 +107,6 @@
     <button class="back" id="ple-back"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg>재생목록</button>
     <span class="divider-v"></span>
     <input class="name-input" id="ple-name" value="새 재생목록" aria-label="재생목록 이름">
-    <span class="meta"><span class="ple-sum" id="ple-total"></span><span class="divider-v"></span><span class="ple-rep" id="ple-rep-lbl">반복 재생</span><span class="switch" id="ple-repeat" role="switch" tabindex="0" aria-labelledby="ple-rep-lbl"></span></span>
     <div class="actions">
       <button class="btn" id="ple-preview"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>미리보기</button>
       <button class="btn btn-primary" id="ple-save">저장</button>
@@ -128,6 +127,8 @@
     <div class="ple-main">
       <div class="ple-list-head">
         <span class="t">재생 순서</span>
+        <!-- 재생목록 요약·반복 재생 — 재생 순서 영역 우측(재생목록 단위 설정이라 목록 바로 위에) -->
+        <span class="meta"><span class="ple-sum" id="ple-total"></span><span class="divider-v"></span><span class="ple-rep" id="ple-rep-lbl">반복 재생</span><span class="switch" id="ple-repeat" role="switch" tabindex="0" aria-labelledby="ple-rep-lbl"></span></span>
       </div>
       <div class="ple-list" id="ple-list"></div>
     </div>
@@ -2389,8 +2390,8 @@ function drawPleList(){
  /* 뷰어(재생목록 편집 권한 없음)는 재생 순서를 읽기 전용으로 — 핸들·삭제·시간 조절·드래그 모두 비노출/차단 */
  const ro=!canEdit('playlists');
  const total=pleDraft.items.reduce((n,i)=>n+i.d,0);
- /* 개수·총 재생 시간은 상단 헤더 한 곳에서만 표시(재생 순서 제목에는 반복하지 않음) */
- $('#ple-total').innerHTML=`항목 <span class="num">${pleDraft.items.length}개</span> · 총 <span class="num">${durFmt(total)}</span>`;
+ /* 개수·총 재생 시간은 재생 순서 제목 줄 우측 한 곳에서만 표시 */
+ $('#ple-total').innerHTML=`항목 <b class="num">${pleDraft.items.length}개</b> · 재생시간 <b class="num">${durFmt(total)}</b>`;
  list.innerHTML=pleDraft.items.map((it,i)=>{
   const c=plItemOf(it.c);if(!c)return'';
   return `<div class="ple-item${ro?' ro':''}" draggable="${ro?'false':'true'}" data-pli="${i}">

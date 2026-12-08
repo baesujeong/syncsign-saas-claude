@@ -3031,8 +3031,6 @@ button.scope-chev-btn:hover{background:var(--border);color:var(--text-2)}
 #screen-pledit .ple-top .back{font-size:14px;font-weight:500;color:var(--text-2);height:36px;padding:0 8px;gap:4px}
 #screen-pledit .ple-top .back:hover{color:var(--text)}
 #screen-pledit .ple-top .name-input{font-size:16px;font-weight:700;color:var(--text);height:36px}
-#screen-pledit .ple-top .meta{gap:12px;font-size:14px;color:var(--text-2);margin-left:8px}
-#screen-pledit .ple-sum .num{color:var(--text);font-weight:500}
 #screen-pledit .ple-rep{margin-right:-4px}
 #screen-pledit .ple-top .actions .btn{height:36px;padding:0 16px;border-radius:var(--r-md);font-size:14px}
 #screen-pledit #ple-save{min-width:72px}
@@ -3058,6 +3056,8 @@ button.scope-chev-btn:hover{background:var(--border);color:var(--text-2)}
 #screen-pledit .ple-main{padding:16px 24px}
 #screen-pledit .ple-list-head{min-height:32px;margin-bottom:12px}
 #screen-pledit .ple-list-head .t{font-size:15px;font-weight:700}
+#screen-pledit .ple-list-head .meta{margin-left:auto;display:flex;align-items:center;gap:12px;font-size:14px;color:var(--text-2)}
+#screen-pledit .ple-sum b{color:var(--text);font-weight:600}
 #screen-pledit .ple-item{gap:12px;min-height:64px;padding:10px 12px;border:1px solid var(--border);border-radius:var(--r-md);margin-bottom:8px}
 #screen-pledit .ple-item:hover{border-color:var(--border-2)}
 #screen-pledit .ple-item .grip{display:flex;width:16px;justify-content:center}
