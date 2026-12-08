@@ -107,7 +107,7 @@
     <button class="back" id="ple-back"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg>재생목록</button>
     <span class="divider-v"></span>
     <input class="name-input" id="ple-name" value="새 재생목록" aria-label="재생목록 이름">
-    <span class="meta"><span id="ple-total"></span><span class="divider-v"></span>반복 재생 <span class="switch" id="ple-repeat" role="switch" tabindex="0"></span></span>
+    <span class="meta"><span class="ple-sum" id="ple-total"></span><span class="divider-v"></span><span class="ple-rep" id="ple-rep-lbl">반복 재생</span><span class="switch" id="ple-repeat" role="switch" tabindex="0" aria-labelledby="ple-rep-lbl"></span></span>
     <div class="actions">
       <button class="btn" id="ple-preview"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>미리보기</button>
       <button class="btn btn-primary" id="ple-save">저장</button>
@@ -117,17 +117,17 @@
     <aside class="ple-lib">
       <div class="ple-lib-head">
         <h3>라이브러리 <button class="btn btn-sm btn-tonal" id="ple-upload" style="margin-left:auto">＋ 즉시 업로드</button></h3>
+        <!-- 데이터 유형(최상위) — 에디터 그래픽 패널과 같은 탭 컴포넌트(.wtabs.gph-tabs) -->
+        <div class="wtabs gph-tabs" id="ple-kind" role="tablist"><button data-plk="tpl" role="tab">템플릿</button><button data-plk="content" role="tab">콘텐츠</button></div>
         <div class="search-wrap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input class="input input-sm" id="ple-lib-q" placeholder="콘텐츠 검색"></div>
-        <div style="display:flex;gap:6px" id="ple-lib-chips"></div>
+        <div id="ple-lib-folder"></div>
+        <div class="ple-chips" id="ple-lib-chips"></div>
       </div>
       <div class="ple-lib-list" id="ple-lib-list"></div>
-      <div id="ple-lib-hint" style="padding:10px 16px;border-top:1px solid var(--border);font-size:13px;color:var(--text-3);word-break:keep-all">콘텐츠를 오른쪽 목록으로 끌어다 놓거나 ＋ 버튼으로 추가하세요</div>
     </aside>
     <div class="ple-main">
       <div class="ple-list-head">
-        <span class="t">재생 순서</span><span class="total" id="ple-count"></span>
-        <span class="spacer" style="flex:1"></span>
-        <span id="ple-hint" style="font-size:13px;color:var(--text-3)">드래그로 순서 변경 · 시간칩으로 빠른 설정</span>
+        <span class="t">재생 순서</span>
       </div>
       <div class="ple-list" id="ple-list"></div>
     </div>
@@ -489,6 +489,9 @@ let LIB=[
 ];
 LIB[16].error=true; /* 업로드 실패 데모 */
 const libOf=id=>LIB.find(c=>c.id===id);
+/* 재생목록 항목 해석 — 콘텐츠는 LIB id, 템플릿은 'T:<템플릿 id>'(템플릿 관리 MY_TPLS).
+   템플릿은 재생 시간 개념이 없어 이미지처럼 기본 10초. TODO(API): 항목 payload에 kind(content|template)+id로 전달 */
+const plItemOf=id=>{if(String(id).startsWith('T:')){const t=MY_TPLS.find(x=>x.id===id.slice(2));return t?{id,name:t.name,type:'template',g:t.g,e:t.e,dur:0,folder:t.folder}:null;}return libOf(id);};
 const durFmt=s=>s>=60?`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`:`0:${String(s).padStart(2,'0')}`;
 /* 재생목록 */
 let plSeq=10;
@@ -2229,7 +2232,7 @@ function drawPlArea(){
  const emptyHtml=plQ?`<div style="grid-column:1/-1">${searchEmptyHtml(plQ)}</div>`:`<div class="empty" style="grid-column:1/-1"><b>${plFolder==='all'?'아직 재생목록이 없어요':'이 폴더는 비어 있어요'}</b><span>재생목록을 만들면 ${plFolder==='all'?'여기에 표시돼요':'현재 폴더에 담겨요'}</span>${canEdit('playlists')?`<button class="btn btn-primary btn-sm" id="pl-empty-new">재생목록 만들기</button>`:''}</div>`;
  if(plView==='grid'){
   area.innerHTML=`<div class="tpl-grid" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr))">
-   ${arr.map(pl=>{const c0=pl.items.length?libOf(pl.items[0].c):null;return `
+   ${arr.map(pl=>{const c0=pl.items.length?plItemOf(pl.items[0].c):null;return `
     <div class="pl-card ${plChecked.has(pl.id)?'checked':''}" data-pl="${pl.id}">
      <div class="pl-cover${c0?'':' empty'}"${c0?` style="background:${c0.g}"`:''}>${c0?`<span class="e">${c0.e}</span>`:'비어 있음'}</div>
      <span class="checkbox check ${plChecked.has(pl.id)?'on':''}" data-plc="${pl.id}" role="checkbox" aria-label="${pl.name} 선택">${IC.check}</span>
@@ -2244,7 +2247,7 @@ function drawPlArea(){
    <th style="width:38px"><span class="checkbox ${arr.every(pl=>plChecked.has(pl.id))?'on':''}" id="pl-all" role="checkbox" aria-label="전체 선택" tabindex="0">${IC.check}</span></th>
    <th>재생목록</th><th>폴더</th><th>콘텐츠</th><th>총 재생시간</th><th>반복</th><th>수정일</th><th style="width:40px"></th>
   </tr></thead><tbody>
-  ${arr.map(pl=>{const c0=pl.items.length?libOf(pl.items[0].c):null;return `<tr class="${plChecked.has(pl.id)?'checked':''}" data-pl="${pl.id}" style="cursor:pointer">
+  ${arr.map(pl=>{const c0=pl.items.length?plItemOf(pl.items[0].c):null;return `<tr class="${plChecked.has(pl.id)?'checked':''}" data-pl="${pl.id}" style="cursor:pointer">
    <td><span class="checkbox ${plChecked.has(pl.id)?'on':''}" data-plc="${pl.id}" role="checkbox" aria-label="${pl.name} 선택">${IC.check}</span></td>
    <td><div style="display:flex;align-items:center;gap:12px">
     <span class="pl-cover-sm"${c0?` style="background:${c0.g}"`:''}>${c0?c0.e:''}</span>
@@ -2291,11 +2294,15 @@ function drawPlBulk(){
  bulk.querySelector('#plb-del').onclick=()=>confirmDialog({title:`재생목록 ${plChecked.size}개를 삭제할까요?`,desc:'삭제한 재생목록은 복구할 수 없어요. 편성된 일정이 있다면 함께 중단돼요.',confirmText:'삭제',danger:true,onConfirm:()=>{PLAYLISTS=PLAYLISTS.filter(pl=>!plChecked.has(pl.id));plChecked.clear();drawPlFolders();drawPlArea();toast('삭제했어요.')}});
 }
 /* ═══════════ 재생목록 에디터 ═══════════ */
-let pleDraft=null,pleSrc=null,pleQ='',pleType='all';
+let pleDraft=null,pleSrc=null,pleType='all';
+/* 라이브러리 탐색 상태 — 데이터 유형(템플릿/콘텐츠)별로 검색어·폴더를 따로 기억(유형을 오가도 유지).
+   유형·폴더·검색·필터는 좌측 목록만 다시 그리고 우측 재생 순서(pleDraft.items)는 건드리지 않는다. */
+let pleKind='content';const pleNav={content:{q:'',folder:'all'},tpl:{q:'',folder:'all'}};
+const __pleKindSeen=new Set(); /* 유형별 최초 표시 1회 스켈레톤. TODO(API): 템플릿·콘텐츠 목록/폴더 조회(GET) 완료 시 렌더 */
 function openPlaylistEditor(plId,seedIds){
  pleSrc=plId?PLAYLISTS.find(p=>p.id===plId):null;
  pleDraft=pleSrc?{name:pleSrc.name,repeat:pleSrc.repeat,items:pleSrc.items.map(i=>({...i}))}
-  :{name:'새 재생목록',repeat:true,items:(seedIds||[]).map(id=>{const c=libOf(id);return{c:id,d:c&&c.type==='video'?c.dur:10}})};
+  :{name:'새 재생목록',repeat:true,items:(seedIds||[]).map(id=>{const c=plItemOf(id);return{c:id,d:c&&c.type==='video'?c.dur:10}})};
  $('#app').hidden=true;$('#screen-pledit').hidden=false;
  $('#ple-name').value=pleDraft.name;
  $('#ple-repeat').classList.toggle('on',pleDraft.repeat);
@@ -2322,20 +2329,45 @@ $('#ple-back').onclick=()=>guardLeavePle(()=>{$('#screen-pledit').hidden=true;$(
 window.addEventListener('beforeunload',e=>{if(isPleDirty()){e.preventDefault();e.returnValue=''}});
 $('#ple-repeat').onclick=()=>{pleDraft.repeat=!pleDraft.repeat;$('#ple-repeat').classList.toggle('on',pleDraft.repeat)};
 $('#ple-name').addEventListener('input',e=>pleDraft.name=e.target.value);
-$('#ple-lib-q').addEventListener('input',e=>{pleQ=e.target.value.trim();drawPleLib()});
+$('#ple-lib-q').addEventListener('input',e=>{pleNav[pleKind].q=e.target.value.trim();drawPleItems()});
+$$('#ple-kind [data-plk]').forEach(b=>b.onclick=()=>{if(pleKind===b.dataset.plk)return;pleKind=b.dataset.plk;drawPleLib()});
+/* 라이브러리 = 데이터 유형 탭 → 검색 → 폴더 → (콘텐츠만) 유형 필터 → 목록 */
 function drawPleLib(){
- $('#ple-lib-chips').innerHTML=[['all','전체'],['image','이미지'],['video','동영상'],['url','URL']].map(([k,l])=>`<button class="chip ${pleType===k?'on':''}" data-pt="${k}" style="height:26px;font-size:13px;padding:0 10px">${l}</button>`).join('');
+ const isTpl=pleKind==='tpl',nav=pleNav[pleKind],fs=isTpl?MY_FOLDERS:LIB_FOLDERS;
+ if(nav.folder!=='all'&&!fs.some(f=>f.id===nav.folder))nav.folder='all'; /* 관리 페이지에서 삭제된 폴더 */
+ $$('#ple-kind [data-plk]').forEach(b=>{const on=b.dataset.plk===pleKind;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});
+ /* 즉시 업로드는 콘텐츠(이미지·동영상·URL) 업로드 — 템플릿에는 없음. 자리는 유지해 탭 위치가 흔들리지 않게 */
+ $('#ple-upload').style.visibility=isTpl?'hidden':'';
+ const q=$('#ple-lib-q');q.placeholder=isTpl?'템플릿 검색':'콘텐츠 검색';q.value=nav.q;
+ $('#ple-lib-folder').innerHTML=folderDdHtml('ple-folder',fs,nav.folder);
+ $('#ple-folder').onclick=e=>folderDdOpen(e.currentTarget,fs,id=>{nav.folder=id;drawPleLib()});
+ const chips=$('#ple-lib-chips');chips.hidden=isTpl;
+ chips.innerHTML=isTpl?'':[['all','전체'],['image','이미지'],['video','동영상'],['url','URL']].map(([k,l])=>`<button class="chip ${pleType===k?'on':''}" data-pt="${k}">${l}</button>`).join('');
  $$('#ple-lib-chips [data-pt]').forEach(b=>b.onclick=()=>{pleType=b.dataset.pt;drawPleLib()});
- const arr=LIB.filter(c=>!c.error&&(pleType==='all'||c.type===pleType)&&(!pleQ||c.name.toLowerCase().includes(pleQ.toLowerCase())));
+ const list=$('#ple-lib-list');
+ if(window.LoadUX&&!__pleKindSeen.has(pleKind)){__pleKindSeen.add(pleKind);window.LoadUX.load(list,window.LoadUX.skelCards(6,'16/9'),drawPleItems,{delay:600});}
+ else drawPleItems();
+}
+function drawPleItems(){
+ const isTpl=pleKind==='tpl',nav=pleNav[pleKind],q=nav.q.toLowerCase();
+ const inFolder=x=>nav.folder==='all'||x.folder===nav.folder; /* 에디터 그래픽 패널과 같은 조회 범위 */
+ const base=isTpl?MY_TPLS.map(t=>plItemOf('T:'+t.id)):LIB.filter(c=>!c.error);
+ const scoped=base.filter(x=>inFolder(x)&&(isTpl||pleType==='all'||x.type===pleType));
+ const arr=scoped.filter(x=>!q||x.name.toLowerCase().includes(q));
  /* 뷰어는 추가 경로(드래그·더블클릭·＋버튼)를 모두 비노출/미연결 — 재생 순서 읽기 전용과 일관 */
  const ro=!canEdit('playlists');
- const _lh=$('#ple-lib-hint');if(_lh)_lh.hidden=ro;
- $('#ple-lib-list').innerHTML=arr.map(c=>`
+ const empty=nav.q?searchEmptyHtml(nav.q)
+  :!base.length?(isTpl?'<div class="empty"><b>템플릿이 없어요</b></div>':'<div class="empty"><b>콘텐츠가 없어요</b><span>즉시 업로드로 추가해보세요.</span></div>')
+  :nav.folder!=='all'&&!base.some(inFolder)?'<div class="empty"><b>이 폴더는 비어 있어요</b></div>'
+  :'<div class="empty"><b>조건에 맞는 항목이 없어요</b></div>';
+ const list=$('#ple-lib-list');
+ list.innerHTML=arr.map(c=>`
   <div class="ple-src" draggable="${ro?'false':'true'}" data-src="${c.id}" style="position:relative">
    <div class="im" style="background:${c.g}">${c.e}${c.type==='video'?`<span class="dur num">${durFmt(c.dur)}</span>`:''}</div>
-   <div class="nm">${c.name}</div>
+   <div class="nm" title="${c.name}">${c.name}</div>
    ${ro?'':`<button class="add" data-srcadd="${c.id}" aria-label="목록에 추가">${IC.plus}</button>`}
-  </div>`).join('')||'<div class="empty" style="grid-column:1/-1;padding:30px 10px"><b>콘텐츠가 없어요</b><span>즉시 업로드로 추가해보세요.</span></div>';
+  </div>`).join('')||`<div class="ple-lib-empty" style="grid-column:1/-1">${empty}</div>`;
+ const rs=list.querySelector('[data-se-reset]');if(rs)rs.onclick=()=>{nav.q='';$('#ple-lib-q').value='';drawPleItems();$('#ple-lib-q').focus()};
  if(!ro){
   $$('#ple-lib-list [data-src]').forEach(el=>{
    el.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plsrc',el.dataset.src);el.classList.add('dragging')});
@@ -2346,7 +2378,7 @@ function drawPleLib(){
  }
 }
 function addPleItem(cid,at){
- const c=libOf(cid);if(!c)return;
+ const c=plItemOf(cid);if(!c)return;
  const item={c:cid,d:c.type==='video'?c.dur:10};
  if(at===undefined)pleDraft.items.push(item);else pleDraft.items.splice(at,0,item);
  drawPleList();
@@ -2356,19 +2388,18 @@ function drawPleList(){
  const list=$('#ple-list');
  /* 뷰어(재생목록 편집 권한 없음)는 재생 순서를 읽기 전용으로 — 핸들·삭제·시간 조절·드래그 모두 비노출/차단 */
  const ro=!canEdit('playlists');
- const _ph=$('#ple-hint');if(_ph)_ph.hidden=ro;
  const total=pleDraft.items.reduce((n,i)=>n+i.d,0);
- $('#ple-total').innerHTML=`총 <b class="num" style="color:var(--text)">${durFmt(total)}</b> · ${pleDraft.items.length}개`;
- $('#ple-count').textContent=pleDraft.items.length?`${pleDraft.items.length}개 · 총 ${durFmt(total)}`:'';
+ /* 개수·총 재생 시간은 상단 헤더 한 곳에서만 표시(재생 순서 제목에는 반복하지 않음) */
+ $('#ple-total').innerHTML=`항목 <span class="num">${pleDraft.items.length}개</span> · 총 <span class="num">${durFmt(total)}</span>`;
  list.innerHTML=pleDraft.items.map((it,i)=>{
-  const c=libOf(it.c);if(!c)return'';
+  const c=plItemOf(it.c);if(!c)return'';
   return `<div class="ple-item${ro?' ro':''}" draggable="${ro?'false':'true'}" data-pli="${i}">
    ${ro?'':`<span class="grip"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></span>`}
    <span class="no num">${i+1}</span>
    <span class="im" style="background:${c.g}">${c.e}</span>
-   <span class="tx"><span class="nm">${c.name}</span><span class="sub">${c.type==='video'?'동영상 · 원본 '+durFmt(c.dur):c.type==='url'?'웹 페이지':'이미지'}</span></span>
-   ${ro?`<span class="dur-ro num">${it.d}초</span>`:`<span class="dur-quick">${[5,10,15,30].map(s=>`<button data-dq="${i}:${s}">${s}s</button>`).join('')}</span>
-   <span class="dur-ctl"><span class="step"><button data-dm="${i}" aria-label="5초 줄이기">−</button><input class="num" data-din="${i}" value="${it.d}"><button data-dp="${i}" aria-label="5초 늘리기">＋</button></span><span class="u">초</span></span>
+   <span class="tx"><span class="nm">${c.name}</span><span class="sub">${c.type==='video'?'동영상 · 원본 '+durFmt(c.dur):c.type==='url'?'웹 페이지':c.type==='template'?'템플릿':'이미지'}</span></span>
+   ${ro?`<span class="dur-ro num">${it.d}초</span>`:`<span class="dur-group"><span class="dur-quick" role="group" aria-label="재생 시간 프리셋">${[5,10,15,30].map(s=>`<button class="${it.d===s?'on':''}" data-dq="${i}:${s}" aria-pressed="${it.d===s}">${s}초</button>`).join('')}</span>
+   <span class="dur-ctl"><span class="step"><button data-dm="${i}" aria-label="5초 줄이기">−</button><input class="num" data-din="${i}" value="${it.d}"><button data-dp="${i}" aria-label="5초 늘리기">＋</button></span><span class="u">초</span></span></span>
    <button class="icon-btn rm" data-plrm="${i}" aria-label="목록에서 제거">${IC.x}</button>`}
   </div>`;
  }).join('')||`<div class="empty" style="padding:70px 20px;border:1.5px dashed var(--border-2);border-radius:12px"><b>아직 콘텐츠가 없어요</b><span>${ro?'이 재생목록에는 콘텐츠가 없어요.':'왼쪽 라이브러리에서 끌어다 놓거나 더블클릭으로 추가하세요.'}</span></div>`;
@@ -2405,11 +2436,11 @@ function drawPleList(){
 /* 즉시 업로드 (에디터 안에서) */
 $('#ple-upload').onclick=e=>{
  popMenu(e.currentTarget,[
-  {label:'URL 업로드',onClick:()=>openUrlModal(nm=>{drawPleLib();toast(`'${nm}'을 라이브러리에 추가했어요. 끌어다 놓아보세요.`)})},
+  {label:'URL 업로드',onClick:()=>openUrlModal(nm=>{pleNav.content.folder='all';drawPleLib();toast(`'${nm}'을 라이브러리에 추가했어요. 끌어다 놓아보세요.`)})},
   {label:'파일 업로드',onClick:()=>{
    const n=LIB.length;
    simulateUpload();
-   const iv=setInterval(()=>{if(LIB.length>=n+3){clearInterval(iv);drawPleLib();toast('업로드한 콘텐츠가 라이브러리 목록에 추가됐어요. 끌어다 놓아보세요.')}},400);
+   const iv=setInterval(()=>{if(LIB.length>=n+3){clearInterval(iv);pleNav.content.folder='all';drawPleLib();toast('업로드한 콘텐츠가 라이브러리 목록에 추가됐어요. 끌어다 놓아보세요.')}},400);
    setTimeout(()=>clearInterval(iv),8000);
   }},
  ]);
@@ -2431,17 +2462,17 @@ $('#ple-save').onclick=()=>{
 let prevTimer=null;
 $('#ple-preview').onclick=()=>{
  if(!pleDraft.items.length){toast('미리볼 콘텐츠가 없어요.',{err:true});return}
- const items=pleDraft.items.map(it=>({...libOf(it.c),d:it.d}));
+ const items=pleDraft.items.map(it=>({...plItemOf(it.c),d:it.d}));
  const total=durFmt(items.reduce((n,i)=>n+i.d,0));
  let idx=0,pvSpeed=2; /* 재생속도 배율 — 1 / 2 / 5 · 열람 시 기본 2배속 */
  const SPEEDS=[1,2,5];
  const ov=openModal(`
-  <div class="modal-head">
+  <div class="modal-head pv-head">
    <div><h2>미리보기</h2><div class="sub">재생시간 총 ${total}</div></div>
-   <div class="seg" id="pv-speed" role="group" aria-label="재생 속도" style="align-self:center;margin-left:auto">${SPEEDS.map(s=>`<button type="button" data-spd="${s}"${s===pvSpeed?' class="on"':''} aria-pressed="${s===pvSpeed}">${s}x</button>`).join('')}</div>
-   <button class="icon-btn" data-close aria-label="닫기" style="margin-left:10px">${IC.x}</button></div>
-  <div class="modal-body" style="padding-bottom:20px"><div class="play-stage" id="pv-stage"></div></div>`,
- {width:'640px',onMount:o=>{
+   <div class="seg" id="pv-speed" role="group" aria-label="재생 속도">${SPEEDS.map(s=>`<button type="button" data-spd="${s}"${s===pvSpeed?' class="on"':''} aria-pressed="${s===pvSpeed}">${s}x</button>`).join('')}</div>
+   <button class="icon-btn" data-close aria-label="닫기">${IC.x}</button></div>
+  <div class="modal-body pv-body"><div class="play-stage" id="pv-stage"></div></div>`,
+ {width:'720px',onMount:o=>{
   o.addEventListener('mousedown',e=>{if(e.target===o)stopPrev()});
   o.querySelector('[data-close]').addEventListener('click',stopPrev);
   o.querySelectorAll('#pv-speed [data-spd]').forEach(b=>b.onclick=()=>{
@@ -2743,6 +2774,13 @@ function fSubDepth(fs,id){const ks=fKids(fs,id);return 1+(ks.length?Math.max(...
 function fFlat(fs,pid,depth){pid=pid||null;depth=depth||1;const out=[];fKids(fs,pid).forEach(f=>{out.push({f,depth});out.push(...fFlat(fs,f.id,depth+1))});return out}
 function fPath(fs,id){const p=[];let f=fs.find(x=>x.id===id);while(f){p.unshift(f.name);f=fs.find(x=>x.id===f.parent)}return p.join(' / ')}
 const fIndent=d=>'&nbsp;&nbsp;'.repeat(Math.max(0,d-1))+(d>1?'└ ':'');
+/* 폴더 선택 Dropdown — 에디터 그래픽 패널·재생목록 라이브러리 공용 컴포넌트(.bg-folder-dd + popMenu).
+   fs: 각 관리 페이지의 폴더 배열 그대로(LIB_FOLDERS·MY_FOLDERS), cur: 'all' | 폴더 ID.
+   메뉴는 폴더 트리 순서(하위 폴더는 들여쓰기). 조회 범위는 호출부 기준 — 에디터와 동일하게 선택 폴더에 직접 속한 항목만. */
+const FOLDER_DD_IC='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg>';
+const FOLDER_DD_CHEV='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
+function folderDdHtml(id,fs,cur){const f=cur!=='all'&&fs.find(x=>x.id===cur);return `<button class="bg-folder-dd" id="${id}">${FOLDER_DD_IC}<span class="bg-folder-lbl">${f?f.name:'전체 폴더'}</span>${FOLDER_DD_CHEV}</button>`;}
+function folderDdOpen(anchor,fs,onPick){popMenu(anchor,[{label:'전체 폴더',onClick:()=>onPick('all')}].concat(fFlat(fs).map(({f,depth})=>({label:fIndent(depth)+f.name,onClick:()=>onPick(f.id)}))));}
 /* 저장 방식 통일 — 저장 버튼 클릭 → 이름 입력 모달 → 저장 완료 (재생목록·비디오월 공용) */
 function saveNameModal({title,label='이름',initial='',placeholder='',confirmText='저장',onSave}){
  openModal(`<div class="modal-head"><h2>${title}</h2></div>

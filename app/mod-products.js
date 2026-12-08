@@ -1792,8 +1792,6 @@ function registerFreeAsset(x){
  return id;
 }
 function renderGraphicLib(el){
- const chev='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
- const folderIcon='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg>';
  const upIcon='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
  el.innerHTML=`<div class="ed-panel-head has-divider"><h2>그래픽</h2></div>
   <div class="wtabs gph-tabs"><button class="${gLibTab==='free'?'':'on'}" data-glt="lib">라이브러리</button><button class="${gLibTab==='free'?'on':''}" data-glt="free">무료 이미지</button></div>
@@ -1802,21 +1800,18 @@ function renderGraphicLib(el){
  const body=el.querySelector('#gph-body');
  gLibTab==='free'?drawFree():drawLib();
 
- function gFolderLabel(){if(gFolder==='all')return '전체 폴더';const f=(typeof LIB_FOLDERS!=='undefined')&&LIB_FOLDERS.find(x=>x.id===gFolder);return f?f.name:'전체 폴더';}
  function gItems(){const q=gLibQ.toLowerCase();return LIB.filter(c=>!c.error&&(gType==='all'||c.type===gType)&&(gFolder==='all'||c.folder===gFolder)&&(!q||c.name.toLowerCase().includes(q)));}
 
  /* 라이브러리 탭 — 업로드 콘텐츠(이미지·동영상·URL) 검색·폴더·유형 필터 */
  function drawLib(){
   body.innerHTML=`
    <div class="search-wrap" style="margin-bottom:10px">${IC.search}<input class="input input-sm" id="gph-q" placeholder="콘텐츠 검색" value="${gLibQ}"></div>
-   <button class="bg-folder-dd" id="gph-folder">${folderIcon}<span class="bg-folder-lbl">${gFolderLabel()}</span>${chev}</button>
+   ${folderDdHtml('gph-folder',LIB_FOLDERS,gFolder)}
    <div class="bg-chips">${[['all','전체'],['image','이미지'],['video','동영상'],['url','URL']].map(([v,l])=>`<button class="${gType===v?'on':''}" data-gtype="${v}">${l}</button>`).join('')}</div>
    <div class="bg-grid" id="gph-grid"></div>`;
   body.querySelector('#gph-q').addEventListener('input',e=>{gLibQ=e.target.value.trim();drawGrid();});
-  body.querySelector('#gph-folder').onclick=e=>{
-   const folders=(typeof LIB_FOLDERS!=='undefined')?LIB_FOLDERS:[];
-   popMenu(e.currentTarget,[{label:'전체 폴더',onClick:()=>{gFolder='all';drawLib();}}].concat(folders.map(f=>({label:f.name,onClick:()=>{gFolder=f.id;drawLib();}}))));
-  };
+  /* 폴더 선택 Dropdown — 재생목록 라이브러리와 공용 컴포넌트(prototype.html folderDdHtml/folderDdOpen) */
+  body.querySelector('#gph-folder').onclick=e=>folderDdOpen(e.currentTarget,LIB_FOLDERS,id=>{gFolder=id;drawLib();});
   body.querySelectorAll('[data-gtype]').forEach(b=>b.onclick=()=>{gType=b.dataset.gtype;drawLib();});
   drawGrid();
   function drawGrid(){

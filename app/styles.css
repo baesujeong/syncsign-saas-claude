@@ -3021,3 +3021,71 @@ button.scope-chev-btn:hover{background:var(--border);color:var(--text-2)}
 .wb-ck{display:inline-flex;flex:none;cursor:pointer}
 .wb-ck .checkbox.dis{opacity:.4;cursor:not-allowed}
 .pool-item.used{opacity:.5;cursor:pointer}
+
+/* ═══════════ 재생목록 에디터 (#screen-pledit) — 디자인 정리 ═══════════
+   레이아웃·기능 변경 없이 위계·간격·정렬만. 모든 규칙을 #screen-pledit 아래로 한정(공용 컴포넌트 원본은 그대로).
+   간격 규칙: 그룹 내부 8 · 그룹 사이 12~16 · 영역 가장자리 16(좌) / 24(우). 글자 최소 13px. */
+#screen-pledit{--ple-ctl-h:40px} /* 검색 Input = 폴더 Dropdown(에디터 공용 .bg-folder-dd) 높이 */
+/* 상단 헤더: 재생목록명(주) > 페이지 이동(보조) · 요약 · 반복 재생 · 액션 */
+#screen-pledit .ple-top{height:64px;padding:0 24px 0 16px;gap:12px}
+#screen-pledit .ple-top .back{font-size:14px;font-weight:500;color:var(--text-2);height:36px;padding:0 8px;gap:4px}
+#screen-pledit .ple-top .back:hover{color:var(--text)}
+#screen-pledit .ple-top .name-input{font-size:16px;font-weight:700;color:var(--text);height:36px}
+#screen-pledit .ple-top .meta{gap:12px;font-size:14px;color:var(--text-2);margin-left:8px}
+#screen-pledit .ple-sum .num{color:var(--text);font-weight:500}
+#screen-pledit .ple-rep{margin-right:-4px}
+#screen-pledit .ple-top .actions .btn{height:36px;padding:0 16px;border-radius:var(--r-md);font-size:14px}
+#screen-pledit #ple-save{min-width:72px}
+/* 좌측 라이브러리 */
+#screen-pledit .ple-lib-head{padding:16px 16px 12px;gap:8px}
+#screen-pledit .ple-lib-head h3{font-size:15px;font-weight:700;min-height:32px}
+#screen-pledit .ple-lib-head .gph-tabs{margin:0 -16px 4px;padding:0 16px;gap:0}
+#screen-pledit .ple-lib-head .gph-tabs button{height:40px;padding:0 12px;font-size:14px;font-weight:600;color:var(--text-2)}
+#screen-pledit .ple-lib-head .gph-tabs button:hover{color:var(--text)}
+#screen-pledit .ple-lib-head .gph-tabs button.on{color:var(--blue)}
+#screen-pledit .ple-lib-head .search-wrap .input{height:var(--ple-ctl-h);border-radius:var(--r-md);padding-left:35px;font-size:13px}
+#screen-pledit .ple-lib-head .bg-folder-dd{margin-bottom:0}
+#screen-pledit .ple-chips{display:flex;gap:6px;margin-top:4px}
+#screen-pledit .ple-chips .chip{height:28px;padding:0 12px;font-size:13px;font-weight:500}
+#screen-pledit .ple-chips .chip.on{border-color:var(--blue-200);font-weight:600}
+#screen-pledit .ple-lib-list{padding:4px 16px 16px;gap:12px}
+#screen-pledit .ple-src{border:1px solid var(--border)}
+#screen-pledit .ple-src:hover{border-color:var(--border-2);box-shadow:var(--sh-sm)}
+#screen-pledit .ple-src .nm{font-size:13px;font-weight:500;color:var(--text);padding:8px 10px;line-height:18px}
+#screen-pledit .ple-src .im .dur{right:6px;bottom:6px;background:rgba(16,20,28,.6);font-weight:600;padding:0 5px;border-radius:4px;line-height:20px}
+#screen-pledit .ple-lib-empty .empty{padding:32px 8px}
+/* 우측 재생 순서 */
+#screen-pledit .ple-main{padding:16px 24px}
+#screen-pledit .ple-list-head{min-height:32px;margin-bottom:12px}
+#screen-pledit .ple-list-head .t{font-size:15px;font-weight:700}
+#screen-pledit .ple-item{gap:12px;min-height:64px;padding:10px 12px;border:1px solid var(--border);border-radius:var(--r-md);margin-bottom:8px}
+#screen-pledit .ple-item:hover{border-color:var(--border-2)}
+#screen-pledit .ple-item .grip{display:flex;width:16px;justify-content:center}
+#screen-pledit .ple-item .no{width:20px;font-weight:500;color:var(--text-3)}
+#screen-pledit .ple-item .im{width:64px;height:36px;font-size:16px}
+#screen-pledit .ple-item .tx{display:flex;flex-direction:column;gap:2px}
+#screen-pledit .ple-item .nm{font-size:14px;font-weight:600;color:var(--text);line-height:20px}
+#screen-pledit .ple-item .sub{margin-left:0;font-size:13px;color:var(--text-3);line-height:18px}
+/* 재생 시간: 프리셋(세그먼트) + 직접 입력을 한 그룹으로. 값 강조는 선택 프리셋 하나로만 */
+#screen-pledit .dur-group{display:flex;align-items:center;gap:8px;flex:none}
+#screen-pledit .dur-quick{gap:2px;padding:2px;background:var(--sunken);border-radius:var(--r-sm)}
+#screen-pledit .dur-quick button{height:28px;min-width:40px;padding:0 6px;border:0;border-radius:5px;font-size:13px;font-weight:500;color:var(--text-2)}
+#screen-pledit .dur-quick button:hover{color:var(--text);border:0}
+#screen-pledit .dur-quick button.on{background:var(--surface);color:var(--blue);font-weight:600;box-shadow:var(--sh-sm)}
+#screen-pledit .dur-ctl{gap:6px}
+#screen-pledit .dur-ctl .step{border-color:var(--border-2);border-radius:var(--r-sm)}
+#screen-pledit .dur-ctl .step button{width:28px;height:30px}
+#screen-pledit .dur-ctl input{width:44px;height:30px;font-weight:500;color:var(--text);border-color:var(--border)}
+#screen-pledit .ple-item .rm{width:28px;height:28px;margin-left:4px;flex:none}
+#screen-pledit .dur-ctl .u{display:flex;align-items:center;height:32px;line-height:1;color:var(--text-3)}
+/* 재생목록 미리보기 모달 — 제목·총 재생시간(좌) / 배속(우) / 닫기(우상단) 한 줄 */
+.modal-head.pv-head{display:flex;align-items:center;gap:16px;padding:24px 80px 20px 28px}
+.modal-head.pv-head .sub{margin-top:4px}
+.modal-head.pv-head .seg{margin-left:auto;flex:none}
+.modal-head.pv-head .seg button{height:32px;min-width:44px;font-size:14px}
+.modal-head.pv-head>[data-close]{top:24px;right:24px}
+.modal-head.pv-head h2{padding-right:0;font-size:20px}
+.modal-body.pv-body{padding:0 28px 24px}
+.modal-body.pv-body .play-stage{border:0}
+.modal-body.pv-body .play-stage .cap{left:20px;bottom:20px;font-size:16px}
+.modal-body.pv-body .play-stage .idx{right:20px;top:16px;font-size:14px;padding:5px 12px;background:rgba(0,0,0,.5)}

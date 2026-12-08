@@ -385,3 +385,31 @@ Program 편성표     { id, name, broadcast:boolean, scopes:Scope[], blocks:Bloc
 - 스타일은 `styles.css` 맨 아래 '편성표 편집기 (#screen-schedule) — 디자인 정리' 블록 한 곳. 모든 규칙을 `#screen-schedule` 아래로 한정해 `.seg`·`.day-chip`·`.asset-field` 등 다른 화면(비디오월 위저드 등)과 공유하는 컴포넌트에 영향 없음.
 - 기준값: 가로 여백 24px · 헤더 64px · 송출 대상 52px · 캘린더 툴바 컨트롤 32px · 패널 입력 36px · 페이지 액션 버튼 40px · 패널 필드 간격 24px · 라벨→입력 8px.
 - 송출 대상 상세 Drawer(`openTargetDrawer`, 목록의 송출 대상 셀): 조회 전용. 편성표명 / 검색(화면명·매장명, 일치 글자 강조) / `화면 N` / 매장별 그룹(매장 1곳이어도 그룹, 접기·펼치기, 3곳 이하면 기본 펼침) / [송출 화면 변경](Primary 44px, 송출 대상 선택 Modal 열기). 매장 범위 칩과 화면 행의 매장명 반복은 제거. 선택 Modal 우측 목록과 같은 `.sd-*` 컴포넌트 사용(해제 ×는 없음).
+
+## 21. 재생목록 에디터 — 라이브러리 탐색 (`#screen-pledit`, 2026-12)
+구조: 데이터 유형 탭(템플릿·콘텐츠) → 검색 → 폴더 Dropdown → (콘텐츠만) 전체·이미지·동영상·URL 칩 → 목록. 전체 레이아웃·우측 재생 순서·시간 계산·저장은 그대로.
+
+### 파일/함수
+- `app/prototype.html` `drawPleLib()`(헤더 영역: 탭·검색 placeholder·폴더·칩·업로드 노출) / `drawPleItems()`(목록·Empty State). 검색·칩·폴더 변경은 좌측만 다시 그리고 `pleDraft.items`는 건드리지 않는다.
+- 상태 `pleKind`('content'|'tpl'), `pleNav[kind]={q,folder}` — 유형별로 검색어·폴더를 따로 기억. `pleType`은 콘텐츠 유형 칩.
+- **공용 폴더 Dropdown** `folderDdHtml(id,fs,cur)` / `folderDdOpen(anchor,fs,onPick)` (공통 폴더 엔진 옆). 에디터 그래픽 패널(`mod-products.js` `renderGraphicLib`)과 재생목록이 같은 함수를 쓴다. 메뉴는 `fFlat` 트리 순서 + `fIndent` 들여쓰기. 배경 설정 패널(`renderBgPanel`)은 아직 자체 마크업.
+- 유형 탭은 에디터 그래픽 패널과 같은 `.wtabs.gph-tabs`.
+
+### 데이터
+- 템플릿: `MY_TPLS` + 폴더 `MY_FOLDERS`(템플릿 관리 '내 템플릿'). 콘텐츠: `LIB`(업로드 실패 제외) + 폴더 `LIB_FOLDERS`(콘텐츠 관리). 별도 재생목록용 폴더 없음.
+- 폴더 조회 범위: 에디터와 같이 **선택 폴더에 직접 속한 항목만**(하위 폴더 항목 미포함). 관리 페이지 레일은 하위 포함(`fDescIds`)이라 다르다.
+- 재생목록 항목: 콘텐츠는 `{c:<LIB id>}`, 템플릿은 `{c:'T:<템플릿 id>'}`. 해석은 `plItemOf(id)`(템플릿은 `type:'template'`, 기본 10초). 재생 순서 행 보조 문구 「템플릿」.
+- `TODO(API)`: 템플릿·콘텐츠 목록/폴더 조회 GET(유형별 최초 1회 스켈레톤 `__pleKindSeen` 자리), 오류 시 공통 토스트(`toast(...,{err:true})`). 저장 payload 항목에 `kind`+`id`.
+
+### UI 정리
+- 즉시 업로드는 콘텐츠 탭에서만 보인다(템플릿 탭에서는 자리만 유지해 탭 위치 고정). 업로드 후 콘텐츠 폴더를 '전체 폴더'로 돌려 새 항목이 보이게 함. 업로드 로직은 기존 그대로.
+- 라이브러리 하단 안내 문구(「콘텐츠를 오른쪽 목록으로 끌어다 놓거나…」) 제거 — 우측 Empty State와 중복.
+- Empty State: 검색 결과 없음 `searchEmptyHtml`(초기화 버튼) / 빈 폴더 「이 폴더는 비어 있어요」 / 칩 조건 「조건에 맞는 항목이 없어요」 / 데이터 없음 「템플릿이 없어요」·「콘텐츠가 없어요」.
+
+### 21-1. 디자인 정리 (2026-12)
+- 스타일은 `styles.css` 맨 아래 '재생목록 에디터 (#screen-pledit) — 디자인 정리' 블록 한 곳. 모든 규칙을 `#screen-pledit` 아래로 한정해 `.wtabs`·`.chip`·`.bg-folder-dd`·`.dur-ctl` 원본(에디터 등 다른 화면)에는 영향 없음.
+- 기준값: 헤더 64px(좌 16 · 우 24) · 헤더 버튼 36px · 섹션 제목(라이브러리·재생 순서) 15/700 · 유형 탭 40px · 검색 Input = 폴더 Dropdown 40px(`--ple-ctl-h`) · 유형 칩 28px · 라이브러리 좌우 16 · 카드 간격 12 · 재생 행 최소 64px(썸네일 64×36, 행 간격 8).
+- 개수·총 재생 시간은 상단 헤더 `#ple-total`(「항목 N개 · 총 m:ss」) 한 곳에만. 재생 순서 제목 옆 요약(`#ple-count`)과 안내 문구(`#ple-hint`)는 제거.
+- 재생 시간: 프리셋은 회색 바탕 세그먼트(`.dur-quick`, 「5초」…「30초」)로 묶고, 현재 값과 같은 프리셋에 `.on`(직접 입력·＋/−로 값이 바뀌어도 다시 그릴 때 동기화). 입력값은 굵게 표시하지 않아 강조는 선택 프리셋 하나뿐. 프리셋·입력·「초」를 `.dur-group` 하나로 묶음.
+- 재생 행 텍스트는 2줄: 이름(14/600) / 유형·원본 길이(13, `--text-3`).
+- 미리보기 모달(`#ple-preview` → `openModal`): 헤더 `.modal-head.pv-head` 한 줄(제목·총 재생시간 좌 / 배속 `.seg` 우 / 닫기 우상단), 폭 720px, 본문 `.pv-body`. 스타일은 `styles.css` 맨 아래 '재생목록 미리보기 모달' 블록(공용 `.modal-head` 원본은 그대로).
