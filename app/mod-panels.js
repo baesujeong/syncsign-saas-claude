@@ -12,7 +12,8 @@
    @typedef {Object} Store   매장       { id, name, region }
    @typedef {Object} Region  지역       { id, name, storeIds:string[] }
    @typedef {Object} Group   그룹       { id, name, ids:string[]  // 소속 panel id 목록 }
-   @typedef {Object} Wall    비디오월   { id, name, store, cells:string[], tiles, cm, content,
+   @typedef {Object} Wall    비디오월   { id, name, store(단일 매장일 때만, 여러 매장이면 null), cells:string[](연결 화면 전체),
+                                          tiles:[{x,y,w,h, ps:string[]  // 영역 1개에 연결된 화면(여러 매장)}], cm(화면 id→콘텐츠, 영역 단위로 동일), content,
                                           broadcast:boolean, sd, ed, stime, etime  // 편성(송출) 상태·기간·시간 }
    @typedef {Object} Scope   송출 범위  { type:'all'|'store'|'group'|'unassigned'|'panel', id? }
    @typedef {Object} Block   편성표 내 일정 { id, gid, day:0~6(월~일), s, e:시각(시), content, type, sd, ed }
@@ -50,7 +51,7 @@ const contentOf=id=>{
  const s=String(id);
  if(s[1]===':'){
   const A=window.__assets?window.__assets():null,k=s.slice(2);
-  if(s[0]==='W'){const w=WALLS.find(x=>x.id===k);if(w)return{id:s,name:`${w.name} · 화면별 콘텐츠`,g:'linear-gradient(135deg,#1E293B,#0B1220)',e:'🧩',kind:'wall'};}
+  if(s[0]==='W'){const w=WALLS.find(x=>x.id===k);if(w)return{id:s,name:`${w.name} · 영역별 콘텐츠`,g:'linear-gradient(135deg,#1E293B,#0B1220)',e:'🧩',kind:'wall'};}
   if(A){
    if(s[0]==='L'){const c=A.lib.find(x=>x.id===k);if(c)return{id:s,name:c.name,g:c.g,e:c.e,kind:'lib'};}
    if(s[0]==='T'){const t=A.tpls.find(x=>x.id===k)||A.gals.find(x=>x.id===k);if(t)return{id:s,name:t.name,g:t.g,e:t.e,kind:'tpl'};}
@@ -156,11 +157,15 @@ const wallPeriodLabel=w=>w.sd?`${fmtDot(w.sd)} ~ ${w.ed?fmtDot(w.ed):'무기한'
 const wallTimeLabel=w=>w.stime&&w.etime?`${w.stime} ~ ${w.etime}`:'시간 미설정';
 const WALL_FILTERS=[['all','전체'],['live','송출 중'],['scheduled','예약'],['ended','종료'],['draft','미송출']];
 /* 레거시 균등 그리드 월 → 타일 모델(자유 배치·크기 혼합)로 이행 */
-WALLS.forEach(w=>{if(!w.tiles){w.gw=w.cols;w.gh=w.rows;w.tiles=w.cells.map((id,i)=>({p:id,x:i%w.cols,y:Math.floor(i/w.cols),w:1,h:1}));}});
+WALLS.forEach(w=>{if(!w.tiles){w.gw=w.cols;w.gh=w.rows;w.tiles=w.cells.map((id,i)=>({ps:[id],x:i%w.cols,y:Math.floor(i/w.cols),w:1,h:1}));}});
 /* 데모: 잠실 미디어월은 화면별 콘텐츠 편성 사용 중 (일정은 월 단위 · 콘텐츠는 화면별) */
 WALLS[0].cm={[WALLS[0].cells[0]]:'T:t1',[WALLS[0].cells[1]]:'L:c2',[WALLS[0].cells[2]]:'L:c1',[WALLS[0].cells[3]]:'L:c12'};
-/* 타일별 표시 콘텐츠: w.cm(화면별 지정)이 있으면 해당 화면의 자산, 없으면 월 공통 콘텐츠 */
-const wallTileContent=(w,t)=>(w.cm&&t.p&&w.cm[t.p]&&contentOf(w.cm[t.p]))||contentOf(w.content);
+/* 영역별 표시 콘텐츠: 영역에 연결된 화면들은 같은 콘텐츠(w.cm) — 첫 화면 기준으로 읽고, 없으면 월 공통 콘텐츠 */
+const wallTileContent=(w,t)=>{const pid=t.ps&&t.ps[0];return (w.cm&&pid&&w.cm[pid]&&contentOf(w.cm[pid]))||contentOf(w.content);};
+/* 비디오월 구성은 여러 매장의 화면을 연결할 수 있어 매장은 연결 화면에서 계산한다(미지정 화면은 null) */
+const wallStoreIds=w=>[...new Set((w.cells||[]).map(id=>panelOf(id)?.store??null))];
+const wallStoreLabel=(w,html)=>{const ss=wallStoreIds(w);if(!ss.length)return html?storeHtml(null):NO_STORE;
+ const first=html?storeHtml(ss[0]):storeName(ss[0]);return ss.length>1?`${first} 외 ${ss.length-1}곳`:first;};
 let GROUPS=[
  {id:'g1',name:'프랜차이즈 A',ids:['강남GT타워점','성수연무장점','여의도IFC점','명동중앙점','신촌점'].map(storeByName).filter(Boolean).flatMap(s=>panelsOf(s.id).map(p=>p.id))},
  /* g2는 성수연무장점(그룹A 소속 매장) 화면을 공유 — 매장·그룹A·그룹B 3중 중복 화면으로 개별 ID 기준 선택 테스트용 */
@@ -517,7 +522,7 @@ function wallCardHtml(w,rep){
   <button class="fav ${rep.fav?'on':''}" data-fav="${rep.id}" aria-label="즐겨찾기">${rep.fav?IC.star:IC.starO}</button>
   <div class="body">
    <div class="nm">${w.name}</div>
-   <div class="sub">${storeHtml(w.store)} · ${!rep.stb?'셋탑 연결 대기':ago(rep.lastMin)}</div>
+   <div class="sub">${wallStoreLabel(w,true)} · ${!rep.stb?'셋탑 연결 대기':ago(rep.lastMin)}</div>
    <div class="badges"><div class="badge-row"><span class="badge badge-gray">비디오월 ${(w.gw||w.cols)}×${(w.gh||w.rows)}</span><span class="badge badge-gray">일정 ${wallSchedN(w)}건</span></div><button class="icon-btn card-more" data-pmenu="${rep.id}" aria-label="비디오월 화면 관리">${IC.dots}</button></div>
   </div></div>`;
 }
@@ -569,7 +574,7 @@ function renderList(){
     <td><span class="mini-thumb" style="background:${thumbBg(p)}"></span></td>
     <td class="fav-cell"><button class="fav-col ${p.fav?'on':''}" data-fav="${p.id}" aria-label="즐겨찾기" aria-pressed="${p.fav?'true':'false'}">${IC.likeStar}</button></td>
     <td><b>${w.name}</b> <span class="badge badge-violet">${(w.gw||w.cols)}×${(w.gh||w.rows)}</span></td>
-    <td>${storeHtml(w.store)}</td>
+    <td>${wallStoreLabel(w,true)}</td>
     <td>${p.unsch||p.status==='off'?'<span style="color:var(--text-3)">—</span>':contentOf(p.content).name}</td>
     <td>${wallSchedN(w)>0?`<span class="num">${wallSchedN(w)}건</span>`:'<span class="badge badge-amber">미편성</span>'}</td>
     <td class="num" style="color:var(--text-3)">${ago(p.lastMin)}</td>
@@ -643,7 +648,7 @@ $('#bulk-delete').onclick=()=>{
   ids.forEach(id=>{
    const p=panelOf(id);if(!p)return;
    const w=p.wall?WALLS.find(x=>x.id===p.wall):null;
-   if(w){w.cells=w.cells.filter(cid=>cid!==p.id);if(w.tiles)w.tiles=w.tiles.filter(t=>t.p!==p.id);if(w.cm)delete w.cm[p.id];}
+   if(w){w.cells=w.cells.filter(cid=>cid!==p.id);if(w.tiles)w.tiles.forEach(t=>{t.ps=(t.ps||[]).filter(x=>x!==p.id)});if(w.cm)delete w.cm[p.id];}
    const idx=PANELS.indexOf(p);if(idx>=0)PANELS.splice(idx,1);
    RECENT=RECENT.filter(x=>x!==id);
    GROUPS.forEach(g=>{if(g.ids)g.ids=g.ids.filter(x=>x!==id)});
@@ -786,8 +791,8 @@ function deletePanel(p,after){
    const idx=PANELS.indexOf(p);
    /* 비디오월 구성에서 이 화면 셀만 제거(월은 유지). 실행 취소를 위해 원본 셀/타일을 보관 */
    const w=p.wall?WALLS.find(x=>x.id===p.wall):null;
-   const wCells=w?[...w.cells]:null, wTiles=w&&w.tiles?[...w.tiles]:null, wCm=w&&w.cm?{...w.cm}:null;
-   if(w){w.cells=w.cells.filter(id=>id!==p.id);if(w.tiles)w.tiles=w.tiles.filter(t=>t.p!==p.id);if(w.cm)delete w.cm[p.id];}
+   const wCells=w?[...w.cells]:null, wTiles=w&&w.tiles?w.tiles.map(t=>({...t,ps:[...(t.ps||[])]})):null, wCm=w&&w.cm?{...w.cm}:null;
+   if(w){w.cells=w.cells.filter(id=>id!==p.id);if(w.tiles)w.tiles.forEach(t=>{t.ps=(t.ps||[]).filter(x=>x!==p.id)});if(w.cm)delete w.cm[p.id];}
    PANELS.splice(idx,1);
    checked.delete(p.id);
    RECENT=RECENT.filter(id=>id!==p.id);
@@ -1281,15 +1286,15 @@ function openWallDrawer(w){
  const c=contentOf(w.content);
  wrap.innerHTML=`<div class="drawer" role="dialog" aria-modal="true">
   <div class="drawer-head"><div><h2>${w.name} <span class="badge badge-violet">${IC.wall}${(w.gw||w.cols)}×${(w.gh||w.rows)} 비디오월</span></h2>
-  <span class="sub">${storeName(w.store)} · 화면 ${w.cells.length}개가 한 화면으로 동작</span></div>
+  <span class="sub">${wallStoreLabel(w)} · 화면 ${w.cells.length}개</span></div>
   <button class="icon-btn" data-close style="margin-left:auto">${IC.x}</button></div>
   <div class="drawer-body">
    <div class="dpreview" style="background:#0B0E13">
-    ${wallCellsHtml(w,t=>{const p=panelOf(t.p);const tc=wallTileContent(w,t);return `<div style="background:${tc.g};border-radius:5px;position:absolute;inset:0;display:flex;align-items:center;justify-content:center"><span style="position:absolute;left:6px;top:4px;font-size:13px;color:rgba(255,255,255,.75);font-weight:700">${p?p.name:'빈 칸'}</span><span class="dot ${p&&p.status==='on'?'on':'off'}" style="position:absolute;right:6px;top:6px"></span></div>`},'4px')}
+    ${wallCellsHtml(w,(t,i)=>{const n=(t.ps||[]).length;const tc=wallTileContent(w,t);return `<div style="background:${tc.g};border-radius:5px;position:absolute;inset:0;display:flex;align-items:center;justify-content:center"><span style="position:absolute;left:6px;top:4px;font-size:13px;color:rgba(255,255,255,.75);font-weight:700">${n?`영역 ${wallAreaNo(w,t)} · 화면 ${n}개`:'빈 칸'}</span></div>`},'4px')}
    </div>
-   <div class="sync-note">${IC.info}<span><b>일정은 비디오월 단위, 콘텐츠는 화면별</b>로 편성돼요. 각 화면은 자기 타일 영역만 재생하고, 프레임은 자동으로 동기화돼요.</span></div>
-   <div class="dsec"><h3>화면별 콘텐츠</h3>
-    ${wallTiles(w).map(t=>{const p=panelOf(t.p);const ref=w.cm&&w.cm[t.p];const a=ref?contentOf(ref):null;
+   <div class="sync-note">${IC.info}<span><b>일정은 비디오월 단위, 콘텐츠는 영역별</b>로 편성돼요. 영역에 지정한 콘텐츠는 그 영역에 연결된 모든 매장 화면에 똑같이 재생돼요.</span></div>
+   <div class="dsec"><h3>영역별 콘텐츠</h3>
+    ${wallTiles(w).map((t,i)=>{const ps=t.ps||[];const p=ps.length?{name:`영역 ${wallAreaNo(w,t)} · 화면 ${ps.length}개`}:null;const ref=w.cm&&ps[0]&&w.cm[ps[0]];const a=ref?contentOf(ref):null;
      return `<div class="tl-item"><span class="cthumb" style="background:${a?a.g:c.g}">${a?a.e:''}</span><span class="nm">${p?p.name:'빈 칸'}</span><span style="font-size:13px;color:var(--text-2);margin-left:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%">${a?a.name:c.name}</span></div>`}).join('')}
    </div>
   </div>
@@ -2319,8 +2324,8 @@ const WALL_PRESETS=[
  {id:'p33',name:'3×3 대형 월',gw:3,gh:3,tiles:'grid',ar:'16/10'},
 ];
 const presetTiles=pr=>pr.tiles==='grid'
- ?Array.from({length:pr.gw*pr.gh},(_,i)=>({p:null,x:i%pr.gw,y:Math.floor(i/pr.gw),w:1,h:1}))
- :pr.tiles.map(([x,y,w,h])=>({p:null,x,y,w,h}));
+ ?Array.from({length:pr.gw*pr.gh},(_,i)=>({ps:[],x:i%pr.gw,y:Math.floor(i/pr.gw),w:1,h:1}))
+ :pr.tiles.map(([x,y,w,h])=>({ps:[],x,y,w,h}));
 let MY_WALL_LAYOUTS=[]; /* TODO(API): 재사용 가능한 저장 레이아웃 {id,name,gw,gh,tiles:[[x,y,w,h],…]} — 서버에서 로드(인라인 '레이아웃 저장' 제거됨) */
 
 function openWallWizard(existing,opts={}){
@@ -2337,12 +2342,23 @@ function openWallWizard(existing,opts={}){
  let step=schedOnly?3:existing?2:1;
  let gw=existing?.gw||existing?.cols||2,gh=existing?.gh||existing?.rows||2;
  let orient=existing?.orient||'가로형',res=existing?.res||'FHD (1920×1080)';
- /* 기본 매장: 편집 중인 월의 매장 → 첫 매장 → 없음(신규 가입 직후 빈 환경 가드) */
- let storeId=existing?.store||(STORES[0]&&STORES[0].id)||null;
- const wbStore=()=>storeOf(storeId)?.name||NO_STORE;
- let tiles=existing?wallTiles(existing).map(t=>({...t})):[];
+ /* 영역(타일) 1개에 여러 매장의 화면을 연결한다(t.ps). 매장 선택 상태는 없고, 좌측은 매장별 화면 목록 전체 */
+ let tiles=existing?wallTiles(existing).map(t=>({x:t.x,y:t.y,w:t.w,h:t.h,ps:[...(t.ps||[])]})):[];
  let name=existing?.name||'';
- let pickPid=null,dragPid=null,dragTile=null;
+ let dragPid=null,dragTile=null;
+ let activeT=null;                           /* 화면을 연결할 대상 영역(캔버스에서 선택) */
+ let wbQ='';const wbOpen=new Set(),wbClosed=new Set(); /* 좌측 검색어 · 매장 그룹 펼침 */
+ /* 배치 가능 화면: 셋탑 연결 + 온라인, 다른 비디오월에 속하지 않은 화면(편집 중인 월의 화면은 포함). 매장별 묶음 — 미지정은 맨 뒤 */
+ const wbEligible=p=>(!p.wall||existing&&existing.cells.includes(p.id))&&p.stb&&p.status!=='off';
+ const wbGroups=(()=>{const m=new Map();PANELS.forEach(p=>{if(!wbEligible(p))return;const k=p.store||NO_STORE_KEY;if(!m.has(k))m.set(k,[]);m.get(k).push(p);});
+  const order=new Map(STORES.map((s,i)=>[s.id,i]));
+  return [...m.keys()].sort((a,b)=>a===NO_STORE_KEY?1:b===NO_STORE_KEY?-1:(order.get(a)??0)-(order.get(b)??0)).map(k=>({k,name:k===NO_STORE_KEY?NO_STORE:storeName(k),ps:m.get(k)}));})();
+ const tileOf=pid=>tiles.find(t=>t.ps.includes(pid));
+ const areaNo=t=>[...tiles].sort((a,b)=>a.y-b.y||a.x-b.x).indexOf(t)+1;
+ /* 영역 콘텐츠 맞추기 — 영역에 나중에 추가된 화면도 그 영역 콘텐츠(cm)를 그대로 따른다 */
+ const syncAreaCm=()=>tiles.forEach(t=>{const ref=t.ps.map(id=>cm[id]).find(Boolean);if(ref)t.ps.forEach(id=>{cm[id]=ref});});
+ const escT=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ const hlT=(text,q)=>{const t=String(text);if(!q)return escT(t);const low=t.toLowerCase();let out='',i=0,j;while((j=low.indexOf(q,i))>=0){out+=escT(t.slice(i,j))+`<mark class="sd-hl">${escT(t.slice(j,j+q.length))}</mark>`;i=j+q.length;}return out+escT(t.slice(i));};
  const GMAX=6;
  /* 원플로우: 생성 → 배치 → 화면별 콘텐츠 → 일정 → 저장. cm=화면별 콘텐츠, sc*=일정 설정 */
  let cm=existing?.cm?{...existing.cm}:{};
@@ -2406,25 +2422,27 @@ function openWallWizard(existing,opts={}){
    body.querySelectorAll('[data-mylayout]').forEach(b=>b.onclick=e=>{
     if(e.target.closest('[data-mydel]'))return;
     const L=MY_WALL_LAYOUTS.find(x=>x.id===b.dataset.mylayout);
-    gw=L.gw;gh=L.gh;tiles=L.tiles.map(([x,y,w,h])=>({p:null,x,y,w,h}));
+    gw=L.gw;gh=L.gh;tiles=L.tiles.map(([x,y,w,h])=>({ps:[],x,y,w,h}));
     step=2;draw();
    });
    body.querySelectorAll('[data-mydel]').forEach(el=>el.onclick=e=>{e.stopPropagation();
     MY_WALL_LAYOUTS=MY_WALL_LAYOUTS.filter(x=>x.id!==el.dataset.mydel);draw();toast('레이아웃을 삭제했어요.');
    });
   }else if(step===2){
-   /* ── 캔버스 편집 ── */
-   const pool=panelsOf(storeId).filter(p=>(!p.wall||existing&&existing.cells.includes(p.id))&&p.stb&&p.status!=='off');
+   /* ── 캔버스 편집(여러 매장) ──
+      영역(타일)을 선택하면 그 영역이 '배치 대상'이 되고, 좌측 체크박스(매장 단위·개별)로 화면을 연결/해제한다.
+      개별 화면은 기존처럼 영역으로 끌어다 놓아도 된다. 화면 하나는 이 구성 안에서 한 영역에만 연결된다.
+      매장 그룹은 접기/펼치기만 한다(매장 단위 일괄 선택 없음). */
    /* 격자 밖 빈 칸 정리 + 모든 빈 격자를 '빈 칸' 타일로 채움 — 별도 '＋' 유닛 없이 항상 칸으로 표시 */
-   tiles=tiles.filter(t=>t.p||(t.x+t.w<=gw&&t.y+t.h<=gh));
-   for(let y=0;y<gh;y++)for(let x=0;x<gw;x++){if(tileAt(x,y)<0)tiles.push({p:null,x,y,w:1,h:1});}
-   const placedN=tiles.filter(t=>t.p).length,ghostN=tiles.length-placedN;
+   tiles=tiles.filter(t=>t.ps.length||(t.x+t.w<=gw&&t.y+t.h<=gh));
+   for(let y=0;y<gh;y++)for(let x=0;x<gw;x++){if(tileAt(x,y)<0)tiles.push({ps:[],x,y,w:1,h:1});}
+   if(!tiles.includes(activeT))activeT=[...tiles].sort((a,b)=>a.y-b.y||a.x-b.x)[0]||null;
+   const filledN=tiles.filter(t=>t.ps.length).length,ghostN=tiles.length-filledN,linkedN=tiles.reduce((n,t)=>n+t.ps.length,0);
    body.innerHTML=`<div class="wall-build">
     <div class="wb-pool">
-     <select class="select select-sm" id="wb-store"><option value="" ${storeId?'':'selected'}>${NO_STORE} 화면</option>${storeOptions(storeId).map(s=>`<option value="${s.id}" ${s.id===storeId?'selected':''}>${s.name}</option>`).join('')}</select>
-     <div class="pool-list">${pool.map(p=>{const used=tiles.some(t=>t.p===p.id);
-      return `<div class="pool-item ${used?'used':''}" draggable="${!used}" data-pool="${p.id}" ${pickPid===p.id?'style="background:var(--blue-50)"':''}><span class="dot ${p.status==='on'?'on':'off'}"></span><span style="flex:1"><b>${p.name}</b><span class="sub">${p.res}</span></span>${used?'<span class="badge badge-blue">배치됨</span>':''}</div>`}).join('')||`<div style="padding:14px;font-size:13px;color:var(--text-3)">${storeId?'이 매장에':'미지정 화면 중'} 배치 가능한 화면이 없어요. 셋탑이 연결된 온라인 화면만 비디오월로 묶을 수 있어요.</div>`}</div>
-     <p style="font-size:13px;color:var(--text-3);margin:0;line-height:1.5">① 화면을 캔버스의 빈 칸으로 끌어다 놓거나, 화면을 고른 뒤 빈 칸을 눌러 배치해요.<br>② 배치된 칸에 마우스를 올리면 좌측 상단 ×로 화면을 빼고, 끌면 위치 이동·맞바꾸기가 돼요.</p>
+     <div class="search-wrap">${IC.search}<input class="input" id="wb-q" placeholder="매장명, 화면명 검색" value="${escT(wbQ)}" aria-label="매장명, 화면명 검색"></div>
+     <div class="wb-target" id="wb-target"></div>
+     <div class="pool-list" id="wb-list"></div>
     </div>
     <div class="wb-grid-wrap">
      <div class="vwb-toolbar">
@@ -2434,13 +2452,13 @@ function openWallWizard(existing,opts={}){
       <div class="seg" id="wz-orient"><button data-o="가로형" class="${orient==='가로형'?'on':''}">가로형</button><button data-o="세로형" class="${orient==='세로형'?'on':''}">세로형</button></div>
      </div>
      <div class="vwb-stage"><div class="vwb-canvas" style="grid-template-columns:repeat(${gw},1fr);grid-template-rows:repeat(${gh},1fr);aspect-ratio:${orient==='세로형'?gw*9+'/'+gh*16:gw*16+'/'+gh*9}">
-      ${tiles.map((t,i)=>{const p=t.p?panelOf(t.p):null;
-       return `<div class="vwb-tile ${p?'':'ghost'}" draggable="${p?'true':'false'}" data-tile="${i}" style="grid-column:${t.x+1}/span ${t.w};grid-row:${t.y+1}/span ${t.h}">
-        ${p?`<button class="vwb-del" data-trm title="화면 배치 취소" aria-label="화면 배치 취소">${IC.xs}</button>`:''}
-        ${p?`<b>${p.name}</b><span class="sz">${p.res}</span>`:`<b>빈 칸</b><span class="sz">화면을 놓아주세요</span>`}
+      ${tiles.map((t,i)=>{const n=t.ps.length;
+       return `<div class="vwb-tile ${n?'':'ghost'} ${t===activeT?'on':''}" draggable="${n?'true':'false'}" data-tile="${i}" style="grid-column:${t.x+1}/span ${t.w};grid-row:${t.y+1}/span ${t.h}" role="button" aria-pressed="${t===activeT}" aria-label="영역 ${areaNo(t)}${n?` · 화면 ${n}개 연결`:' · 빈 칸'}">
+        ${n?`<button class="vwb-del" data-trm title="이 영역의 화면 연결 모두 해제" aria-label="영역 ${areaNo(t)} 화면 연결 모두 해제">${IC.xs}</button>`:''}
+        <b>영역 ${areaNo(t)}</b><span class="sz">${n?`화면 ${n}개 연결`:'빈 칸 · 화면을 놓아주세요'}</span>
        </div>`}).join('')}
      </div></div>
-     <span style="font-size:13px;color:var(--text-2)">화면 ${placedN}개 배치${ghostN?` · 빈 칸 ${ghostN}개`:''} · 캔버스 ${gw}×${gh} (${orient}) — 송출 시 각 타일이 자기 영역의 화면 조각을 나눠 재생해요</span>
+     <span style="font-size:13px;color:var(--text-2)">영역 ${filledN}개에 화면 ${linkedN}개 연결${ghostN?` · 빈 칸 ${ghostN}개`:''} · 캔버스 ${gw}×${gh} (${orient})</span>
     </div></div>`;
    /* 캔버스 실측 사이징 — 그리드는 콘텐츠 크기가 없으면 붕괴하므로, 스테이지 크기에 맞춰
       비율(가로형 16:9 유닛 / 세로형 9:16 유닛)을 유지한 실제 px 크기를 계산해 지정 */
@@ -2457,35 +2475,67 @@ function openWallWizard(existing,opts={}){
    ov.__fit=fitCanvas;
    requestAnimationFrame(fitCanvas);
    if(!ov.__rsz){ov.__rsz=()=>{if(!document.contains(ov)){window.removeEventListener('resize',ov.__rsz);return}ov.__fit&&ov.__fit();};window.addEventListener('resize',ov.__rsz);}
-   /* 좌측 화면 풀 */
-   body.querySelector('#wb-store').onchange=e=>{storeId=e.target.value||null;tiles.forEach(t=>t.p=null);pickPid=null;draw()};
-   body.querySelectorAll('[data-pool]').forEach(el=>{
-    const pid=el.dataset.pool;
-    if(!el.classList.contains('used')){
-     el.onclick=()=>{pickPid=pickPid===pid?null:pid;draw()};
-     el.addEventListener('dragstart',()=>{dragPid=pid;el.classList.add('dragging')});
-     el.addEventListener('dragend',()=>{dragPid=null;el.classList.remove('dragging')});
-    }
+   /* 좌측: 매장별 화면 목록(검색 · 매장 그룹 접기/펼치기 · 매장/개별 체크). 체크 = 배치 대상 영역(activeT)에 연결 */
+   const listEl=body.querySelector('#wb-list'),targetEl=body.querySelector('#wb-target');
+   const CKB=(st,dis)=>`<span class="checkbox ${st==='full'?'on':st==='partial'?'ind':''} ${dis?'dis':''}" aria-hidden="true">${st==='full'?IC.check:''}</span>`;
+   const drawPool=()=>{
+    const q=wbQ.trim().toLowerCase();
+    targetEl.innerHTML=activeT?`<b>영역 ${areaNo(activeT)}</b><span>${activeT.ps.length?`화면 ${activeT.ps.length}개 연결`:'연결된 화면 없음'}</span>`:'캔버스에서 영역을 선택해주세요';
+    if(!wbGroups.length){listEl.innerHTML=`<div style="padding:14px;font-size:13px;color:var(--text-3)">배치 가능한 화면이 없어요. 셋탑이 연결된 온라인 화면만 비디오월로 묶을 수 있어요.</div>`;return;}
+    let h='',shown=0;
+    wbGroups.forEach(g=>{
+     const sHit=!q||g.name.toLowerCase().includes(q);
+     const list=sHit?g.ps:g.ps.filter(p=>p.name.toLowerCase().includes(q));
+     if(!list.length)return;shown++;
+     const placed=g.ps.some(p=>tileOf(p.id));
+     const open=!!q||wbOpen.has(g.k)||(!wbClosed.has(g.k)&&placed);
+     h+=`<div class="wb-grp ${open?'open':''}">
+      <div class="wb-grp-h"><button class="scope-chev-btn" data-wbexp="${g.k}" aria-label="${open?'접기':'펼치기'}" aria-expanded="${open}"><span class="scope-chev ${open?'exp':''}">${IC.chev}</span></button>
+       <b class="wb-trunc" data-wbexp="${g.k}" data-full="${escT(g.name)}">${hlT(g.name,q)}</b><span class="cnt num">${g.ps.length}</span></div>
+      ${open?list.map(p=>{const t=tileOf(p.id),here=t&&t===activeT,other=t&&t!==activeT;
+       return `<div class="pool-item ${other?'used':''}" draggable="${!other}" data-pool="${p.id}" ${other?`title="영역 ${areaNo(t)}에 연결됨 · 누르면 영역 ${areaNo(t)}로 이동해요"`:''}>
+        <span class="wb-ck" data-wbck="${p.id}">${CKB(here?'full':'none',!activeT||other)}</span><span class="dot ${p.status==='on'?'on':'off'}"></span>
+        <span style="flex:1;min-width:0"><b class="wb-trunc" data-full="${escT(p.name)}">${hlT(p.name,q)}</b></span>${t?`<span class="badge ${here?'badge-blue':'badge-gray'}">영역 ${areaNo(t)}</span>`:''}</div>`}).join(''):''}
+     </div>`;
+    });
+    listEl.innerHTML=shown?h:`<div style="padding:14px;font-size:13px;color:var(--text-3)">'${escT(wbQ.trim())}'에 맞는 매장·화면이 없어요.</div>`;
+    listEl.querySelectorAll('.wb-trunc').forEach(el=>{if(el.scrollWidth>el.clientWidth)el.title=el.dataset.full;});
+   };
+   drawPool();
+   body.querySelector('#wb-q').oninput=e=>{wbQ=e.target.value;drawPool();};
+   /* 체크·펼침은 위임 — 다시 그려도 이벤트 유지. 연결 상태가 바뀌면 캔버스까지 다시 그린다(draw) */
+   listEl.addEventListener('click',e=>{
+    const ex=e.target.closest('[data-wbexp]');if(ex){const k=ex.dataset.wbexp,isOpen=!!ex.closest('.wb-grp').classList.contains('open');if(isOpen){wbOpen.delete(k);wbClosed.add(k);}else{wbOpen.add(k);wbClosed.delete(k);}drawPool();return;}
+    if(!activeT){toast('캔버스에서 화면을 연결할 영역을 먼저 선택해주세요.',{err:true});return;}
+    const it=e.target.closest('[data-pool]');if(!it)return;
+    const pid=it.dataset.pool,t=tileOf(pid);
+    if(t&&t!==activeT){activeT=t;draw();toast(`영역 ${areaNo(t)}에 연결된 화면이에요. 다른 영역으로 옮기려면 여기서 연결을 해제해주세요.`);return;}
+    if(t===activeT)activeT.ps=activeT.ps.filter(id=>id!==pid);else activeT.ps.push(pid);
+    draw();
    });
-   /* 칸(타일): 배치 화면은 드래그로 이동·맞바꾸기, 빈 칸은 클릭/드롭으로 화면 배치, 배치 칸은 ×로 화면 빼기 */
+   listEl.addEventListener('dragstart',e=>{const el=e.target.closest('[data-pool]');if(!el||el.classList.contains('used'))return;dragPid=el.dataset.pool;el.classList.add('dragging');});
+   listEl.addEventListener('dragend',e=>{const el=e.target.closest('[data-pool]');dragPid=null;if(el)el.classList.remove('dragging');});
+   /* 칸(영역): 클릭 = 배치 대상 선택 · 화면 드롭 = 그 영역에 연결 · 영역끼리 끌면 연결 화면 묶음 맞바꾸기 · × = 영역 연결 모두 해제 */
    body.querySelectorAll('[data-tile]').forEach(el=>{
     const i=+el.dataset.tile;
     el.onclick=e=>{
-     if(e.target.closest('[data-trm]')){tiles[i].p=null;draw();return}   /* 배치 취소 → 빈 칸 */
-     if(pickPid&&!tiles[i].p){tiles[i].p=pickPid;pickPid=null;draw();return} /* 고른 화면을 빈 칸에 배치 */
+     if(e.target.closest('[data-trm]')){tiles[i].ps=[];activeT=tiles[i];draw();return}
+     activeT=tiles[i];draw();
     };
     el.addEventListener('dragstart',()=>{dragTile=i;});
     el.addEventListener('dragend',()=>{dragTile=null;});
     el.addEventListener('dragover',e=>e.preventDefault());
     el.addEventListener('drop',e=>{e.preventDefault();
-     if(dragPid){tiles[i].p=dragPid;dragPid=null;draw();return}
-     if(dragTile!=null&&dragTile!==i){const a=tiles[dragTile],b=tiles[i];[a.p,b.p]=[b.p,a.p];dragTile=null;draw();}
+     if(dragPid){const pid=dragPid,cur=tileOf(pid);dragPid=null;
+      if(cur&&cur!==tiles[i]){toast(`이미 영역 ${areaNo(cur)}에 연결된 화면이에요. 그 영역에서 연결을 해제한 뒤 옮겨주세요.`,{err:true});return}
+      if(!cur)tiles[i].ps.push(pid);activeT=tiles[i];draw();return}
+     if(dragTile!=null&&dragTile!==i){const a=tiles[dragTile],b=tiles[i];[a.ps,b.ps]=[b.ps,a.ps];activeT=b;dragTile=null;draw();}
     });
    });
    /* 툴바 */
    body.querySelectorAll('[data-cv]').forEach(b=>b.onclick=()=>{
     const k=b.dataset.cv;
-    const cut=(ngw,ngh)=>tiles.some(t=>t.p&&(t.x+t.w>ngw||t.y+t.h>ngh));
+    const cut=(ngw,ngh)=>tiles.some(t=>t.ps.length&&(t.x+t.w>ngw||t.y+t.h>ngh));
     if(k==='gw+'&&gw<GMAX)gw++;
     else if(k==='gh+'&&gh<GMAX)gh++;
     else if(k==='gw-'&&gw>1){if(cut(gw-1,gh)){toast('줄이려는 열에 배치된 화면이 있어요. 먼저 화면을 옮기거나 빼주세요.',{err:true});return}gw--;}
@@ -2494,17 +2544,17 @@ function openWallWizard(existing,opts={}){
    });
    body.querySelectorAll('#wz-orient button').forEach(b=>b.onclick=()=>{orient=b.dataset.o;draw()});
   }else{
-   /* ── 3단계: 화면별 콘텐츠 지정 + 일정 설정 — 생성부터 송출 준비까지 한 흐름으로 ── */
-   const placed=tiles.filter(t=>t.p);
-   const an=placed.filter(t=>cm[t.p]).length;
+   /* ── 3단계: 영역별 콘텐츠 지정 + 일정 설정 — 영역 콘텐츠는 그 영역에 연결된 모든 화면(여러 매장 가능)에 같이 저장 ── */
+   const placed=tiles.filter(t=>t.ps.length).sort((a,b)=>a.y-b.y||a.x-b.x);
+   const an=placed.filter(t=>cm[t.ps[0]]).length;
    const times=[];for(let h=7;h<=23;h+=.5)times.push(h);
    body.innerHTML=`<div class="wall-build" style="align-items:stretch">
     <div class="rail-main std" style="flex:1.25;min-width:0">
-     <div class="prod-toolbar" style="padding:12px 16px"><b style="font-size:14px">화면별 콘텐츠</b><span style="font-size:13px;color:var(--text-3)">${an} / ${placed.length} 지정</span><span class="spacer"></span><button class="btn btn-sm" id="w3-fill" ${placed.length?'':'disabled'}>전체 같은 콘텐츠</button></div>
+     <div class="prod-toolbar" style="padding:12px 16px"><b style="font-size:14px">영역별 콘텐츠</b><span style="font-size:13px;color:var(--text-3)">${an} / ${placed.length} 지정</span><span class="spacer"></span><button class="btn btn-sm" id="w3-fill" ${placed.length?'':'disabled'}>전체 같은 콘텐츠</button></div>
      <div class="content-scroll" style="padding:10px;display:flex;flex-direction:column;gap:2px">
-      ${placed.map(t=>{const p=panelOf(t.p);const ref=cm[t.p];const a=ref?contentOf(ref):null;
-       return `<div class="scp-row ${a?'on':''}" data-w3c="${t.p}" role="button" tabindex="0" style="width:100%"><span class="cthumb${a?'':' ph'}" style="${a?`background:${a.g}`:''};flex:none">${a?a.e:IC.image}</span><span class="tx" style="flex:1;min-width:0"><b>${p?p.name:'화면'}</b><span>${a?a.name:'콘텐츠를 선택해주세요'}</span></span><button class="btn btn-sm">${a?'변경':'선택'}</button></div>`}).join('')||'<div class="empty" style="padding:30px"><b>배치된 화면이 없어요</b><span>이전 단계에서 화면을 먼저 배치해주세요.</span></div>'}
-      <p style="font-size:13px;color:var(--text-3);margin:8px 4px 0;line-height:1.5">화면마다 서로 다른 콘텐츠를 지정할 수 있어요. 지정하지 않은 화면은 검은 화면으로 대기해요.</p>
+      ${placed.map(t=>{const ref=cm[t.ps[0]];const a=ref?contentOf(ref):null;
+       return `<div class="scp-row ${a?'on':''}" data-w3c="${tiles.indexOf(t)}" role="button" tabindex="0" style="width:100%"><span class="cthumb${a?'':' ph'}" style="${a?`background:${a.g}`:''};flex:none">${a?a.e:IC.image}</span><span class="tx" style="flex:1;min-width:0"><b>영역 ${areaNo(t)} · 화면 ${t.ps.length}개</b><span>${a?a.name:'콘텐츠를 선택해주세요'}</span></span><button class="btn btn-sm">${a?'변경':'선택'}</button></div>`}).join('')||'<div class="empty" style="padding:30px"><b>화면이 연결된 영역이 없어요</b><span>이전 단계에서 화면을 먼저 배치해주세요.</span></div>'}
+      <p style="font-size:13px;color:var(--text-3);margin:8px 4px 0;line-height:1.5">영역마다 서로 다른 콘텐츠를 지정할 수 있어요. 영역의 콘텐츠는 그 영역에 연결된 모든 매장 화면에 똑같이 재생되고, 지정하지 않은 영역은 검은 화면으로 대기해요.</p>
      </div>
     </div>
     <div class="vwb-side plain" style="width:340px;overflow-y:auto">
@@ -2528,16 +2578,16 @@ function openWallWizard(existing,opts={}){
      </div>
      <div class="scp-sec" style="padding:12px 2px 4px">미리보기</div>
      <div style="display:grid;grid-template-columns:repeat(${gw},1fr);grid-template-rows:repeat(${gh},1fr);gap:2px;aspect-ratio:${orient==='세로형'?gw*9+'/'+gh*16:gw*16+'/'+gh*9};background:#0B0E13;padding:6px;border-radius:8px;max-height:170px;width:100%">
-      ${tiles.map(t=>{const a=t.p&&cm[t.p]?contentOf(cm[t.p]):null;return `<div style="grid-column:${t.x+1}/span ${t.w};grid-row:${t.y+1}/span ${t.h};background:${a?a.g:t.p?'#2A3B52':'transparent'};border:${t.p?'1px solid rgba(255,255,255,.15)':'1px dashed #39424F'};border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:13px">${a?a.e:''}</div>`}).join('')}
+      ${tiles.map(t=>{const pid=t.ps[0],a=pid&&cm[pid]?contentOf(cm[pid]):null;return `<div style="grid-column:${t.x+1}/span ${t.w};grid-row:${t.y+1}/span ${t.h};background:${a?a.g:pid?'#2A3B52':'transparent'};border:${pid?'1px solid rgba(255,255,255,.15)':'1px dashed #39424F'};border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:13px">${a?a.e:''}</div>`}).join('')}
      </div>
      <div class="sync-note" style="margin-top:12px;font-size:13px">${IC.info}<span>[비디오월 저장]을 누르면 <b>비디오월 생성과 편성 등록이 한 번에</b> 완료돼요. 콘텐츠를 하나도 지정하지 않으면 레이아웃만 저장돼요.</span></div>
     </div></div>`;
    body.querySelectorAll('[data-w3c]').forEach(rowEl=>rowEl.onclick=()=>{
-    const pid=rowEl.dataset.w3c;
-    openAssetPicker(cm[pid]||null,ref=>{cm[pid]=ref;draw()});
+    const t=tiles[+rowEl.dataset.w3c];if(!t)return;
+    openAssetPicker(cm[t.ps[0]]||null,ref=>{t.ps.forEach(id=>{cm[id]=ref});draw()});
    });
    const _wf=body.querySelector('#w3-fill');
-   if(_wf)_wf.onclick=()=>openAssetPicker(null,ref=>{placed.forEach(t=>{cm[t.p]=ref});draw();toast('모든 화면에 같은 콘텐츠를 지정했어요. 필요한 화면만 개별로 바꿔보세요.');});
+   if(_wf)_wf.onclick=()=>openAssetPicker(null,ref=>{placed.forEach(t=>t.ps.forEach(id=>{cm[id]=ref}));draw();toast('모든 영역에 같은 콘텐츠를 지정했어요. 필요한 영역만 개별로 바꿔보세요.');});
    body.querySelectorAll('[data-w3d]').forEach(b=>b.onclick=()=>{const i=+b.dataset.w3d;scDays.includes(i)?scDays=scDays.filter(x=>x!==i):scDays.push(i);scDays.sort();draw()});
    /* 재생 주기 — 값/단위 입력, [연속 재생] 체크 시 입력 비활성(재렌더로 disabled 반영) */
    const _cyc=body.querySelector('#w3-cyc');if(_cyc)_cyc.oninput=e=>{scCycN=Math.max(0,parseInt(e.target.value||'0',10)||0)};
@@ -2555,8 +2605,9 @@ function openWallWizard(existing,opts={}){
  ov.querySelector('#wz-prev').onclick=()=>{if(step===3){step=2;}else{step=1;}draw()};
  /* 저장/송출 공용 커밋 — broadcast=false: 비디오월 저장(미송출) / true: 송출하기(예약·송출 중) */
  const commit=broadcast=>{
-  const placed=tiles.filter(t=>t.p);
-  const an=placed.filter(t=>cm[t.p]).length;
+  syncAreaCm();
+  const placed=tiles.filter(t=>t.ps.length);
+  const an=placed.filter(t=>cm[t.ps[0]]).length;
   if(an){
    const pdErr=periodError(scPd);if(pdErr){toast(pdErr,{err:true});return}
    if(scE<=scS){const _te=ov.querySelector('#w3-time-err'),_es=ov.querySelector('#w3-s'),_ee=ov.querySelector('#w3-e');if(_te)_te.style.display='flex';if(_es)_es.classList.add('error');if(_ee){_ee.classList.add('error');_ee.focus();}return}
@@ -2564,7 +2615,7 @@ function openWallWizard(existing,opts={}){
   }
   const endedPeriod=!scPd.noEnd&&scPd.ed&&scPd.ed<PROG_NOW;
   if(broadcast){
-   if(!an){toast('송출하려면 화면에 콘텐츠·일정을 먼저 지정해주세요.',{err:true});return}
+   if(!an){toast('송출하려면 영역에 콘텐츠·일정을 먼저 지정해주세요.',{err:true});return}
    /* 종료된 편성 기간 그대로는 송출 불가 — 먼저 일정에서 기간을 수정해야 함 */
    if(endedPeriod){toast('편성 종료일이 지났어요. 편성 기간을 현재·미래로 수정한 뒤 송출해주세요.',{err:true});return}
   }
@@ -2573,16 +2624,20 @@ function openWallWizard(existing,opts={}){
   const doSave=nm=>{
    name=nm;
    const ghostN=tiles.length-placed.length;
-   const finalTiles=placed.sort((a,b)=>a.y-b.y||a.x-b.x).map(t=>({...t}));
-   const finalCells=finalTiles.map(t=>t.p);
+   /* 저장 데이터는 매장에 묶지 않는다: 영역(tile)마다 연결 화면 id 목록(ps), cells=전체 연결 화면.
+      store는 연결 화면이 한 매장뿐일 때만 참고용으로 채우고, 여러 매장이면 null. TODO(API): wall.tiles[].panelIds 로 전달 */
+   const finalTiles=placed.sort((a,b)=>a.y-b.y||a.x-b.x).map(t=>({x:t.x,y:t.y,w:t.w,h:t.h,ps:[...t.ps]}));
+   const finalCells=finalTiles.flatMap(t=>t.ps);
+   const ss=[...new Set(finalCells.map(id=>panelOf(id)?.store??null))],store=ss.length===1?ss[0]:null;
+   Object.keys(cm).forEach(id=>{if(!finalCells.includes(id))delete cm[id]});
    let w;
    if(existing){
     existing.cells.forEach(id=>{const p=panelOf(id);if(p)p.wall=null});
-    Object.assign(existing,{name,rows:gh,cols:gw,gw,gh,store:storeId,cells:finalCells,tiles:finalTiles,orient,res});
+    Object.assign(existing,{name,rows:gh,cols:gw,gw,gh,store,cells:finalCells,tiles:finalTiles,orient,res});
     finalCells.forEach(id=>panelOf(id).wall=existing.id);
     w=existing;
    }else{
-    w={id:'w'+Date.now(),name,store:storeId,rows:gh,cols:gw,gw,gh,cells:finalCells,tiles:finalTiles,content:'c5',orient,res};
+    w={id:'w'+Date.now(),name,store,rows:gh,cols:gw,gw,gh,cells:finalCells,tiles:finalTiles,content:'c5',orient,res};
     WALLS.push(w);finalCells.forEach(id=>{const p=panelOf(id);p.wall=w.id;p.content='c5'});
    }
    /* 재생 주기 저장 — 연속 재생이면 대기 0. TODO(API): 저장 시 서버 편성 payload에 포함 */
@@ -2606,18 +2661,23 @@ function openWallWizard(existing,opts={}){
     :schedOnly
     ?`'${name}' 비디오월 일정을 저장했어요. 필요할 때 [송출하기]로 내보내세요.`
     :an
-    ?`'${name}' 비디오월을 저장했어요. 화면 ${an}개 편성 · [송출하기]로 내보낼 수 있어요${ghostN?` (빈 칸 ${ghostN}개 제외)`:''}.`
+    ?`'${name}' 비디오월을 저장했어요. 영역 ${an}개 편성 · [송출하기]로 내보낼 수 있어요${ghostN?` (빈 칸 ${ghostN}개 제외)`:''}.`
     :`'${name}' 레이아웃을 저장했어요. 콘텐츠·일정은 [일정 편집]에서 언제든 등록할 수 있어요.`);
   };
   if(schedOnly){doSave(name);return} /* 일정 수정만 — 이름 재입력 없이 바로 저장 */
-  if(window.saveNameModal)saveNameModal({title:'비디오월 저장',label:'비디오월 이름',initial:name||wbStore()+' 미디어월',placeholder:'예) 로비 미디어월',confirmText:'저장',onSave:doSave});
-  else doSave(name||wbStore()+' 미디어월');
+  /* 기본 이름: 한 매장이면 '<매장> 미디어월', 여러 매장이면 '<첫 매장> 외 N곳 미디어월' */
+  const defName=name||(()=>{const ss=[...new Set(placed.flatMap(t=>t.ps).map(id=>panelOf(id)?.store).filter(Boolean))];
+   return ss.length?`${storeName(ss[0])}${ss.length>1?` 외 ${ss.length-1}곳`:''} 미디어월`:'공통 미디어월';})();
+  if(window.saveNameModal)saveNameModal({title:'비디오월 저장',label:'비디오월 이름',initial:defName,placeholder:'예) 로비 미디어월',confirmText:'저장',onSave:doSave});
+  else doSave(defName);
  };
  ov.querySelector('#wz-next').onclick=()=>{
   if(step===2){
-   const placed=tiles.filter(t=>t.p);
-   if(!placed.length){toast('화면을 한 개 이상 배치해주세요. 왼쪽 목록에서 화면을 캔버스로 끌어다 놓으세요.',{err:true});return}
-   Object.keys(cm).forEach(pid=>{if(!placed.some(t=>t.p===pid))delete cm[pid]});
+   const placed=tiles.filter(t=>t.ps.length);
+   if(!placed.length){toast('영역에 화면을 한 개 이상 연결해주세요. 영역을 선택하고 왼쪽 목록에서 화면을 체크하세요.',{err:true});return}
+   /* 영역 안 화면들은 같은 콘텐츠를 쓰도록 맞추고, 연결이 풀린 화면의 콘텐츠 지정은 정리 */
+   syncAreaCm();
+   Object.keys(cm).forEach(pid=>{if(!placed.some(t=>t.ps.includes(pid)))delete cm[pid]});
    step=3;draw();return;
   }
   commit(false); /* 비디오월 저장(미송출) */
@@ -2669,7 +2729,13 @@ function wallAspect(w){
 }
 /* 비디오월 타일 접근자 — 신형(tiles: 자유 배치·크기 혼합)과 레거시(rows×cols 균등 그리드) 모두 지원 */
 function wallTiles(w){
- return w.tiles||w.cells.map((id,i)=>({p:id,x:i%w.cols,y:Math.floor(i/w.cols),w:1,h:1}));
+ return w.tiles||w.cells.map((id,i)=>({ps:[id],x:i%w.cols,y:Math.floor(i/w.cols),w:1,h:1}));
+}
+/* 영역 번호 — 편집 마법사와 같은 규칙(빈 격자도 1칸 영역으로 세고 위→아래, 왼→오른쪽 순) */
+function wallAreaNo(w,t){
+ const gw=w.gw||w.cols,gh=w.gh||w.rows,ts=wallTiles(w),all=[...ts];
+ for(let y=0;y<gh;y++)for(let x=0;x<gw;x++)if(!ts.some(o=>x>=o.x&&x<o.x+o.w&&y>=o.y&&y<o.y+o.h))all.push({x,y});
+ return all.sort((a,b)=>a.y-b.y||a.x-b.x).indexOf(t)+1;
 }
 /* renderTile(tile,i) → 각 타일 내부 HTML. 타일은 grid-area로 자기 위치·크기를 차지 */
 function wallCellsHtml(w,renderTile,gap){
@@ -2684,7 +2750,7 @@ const __wallsViewsSeen=new Set(); /* 비디오월 섹션 스켈레톤: 그리드
 const wallsFiltered=()=>{
  const arr=WALLS.filter(w=>
   (wallsSt==='all'||wallStatus(w).k===wallsSt)&&
-  (!wallsQ||w.name.toLowerCase().includes(wallsQ.toLowerCase())||storeName(w.store).toLowerCase().includes(wallsQ.toLowerCase()))
+  (!wallsQ||w.name.toLowerCase().includes(wallsQ.toLowerCase())||wallStoreIds(w).some(k=>storeName(k).toLowerCase().includes(wallsQ.toLowerCase())))
  );
  return wallsSort==='store'?[...arr].sort((a,b)=>storeName(a.store).localeCompare(storeName(b.store),'ko')):[...arr].sort((a,b)=>a.name.localeCompare(b.name,'ko'));
 };
@@ -2799,7 +2865,7 @@ function renderWallsPage(root){
     <span class="checkbox check ${wallsChecked.has(w.id)?'on':''}" data-vwc="${w.id}" role="checkbox" aria-label="${w.name} 선택">${IC.check}</span>
     <div class="body">
      <div class="nm">${w.name}</div>
-     <div class="sub">${storeHtml(w.store)} · 화면 ${w.cells.length}개</div>
+     <div class="sub">${wallStoreLabel(w,true)} · 화면 ${w.cells.length}개</div>
      <div class="vw-chips">
       <span class="vw-chip">${wallPeriodLabel(w)}</span>
       <span class="vw-chip">${wallTimeLabel(w)}</span>
@@ -2820,7 +2886,7 @@ function renderWallsPage(root){
     return `<tr class="${wallsChecked.has(w.id)?'checked':''}" data-vw="${w.id}" style="cursor:pointer">
      <td><span class="checkbox ${wallsChecked.has(w.id)?'on':''}" data-vwc="${w.id}" role="checkbox" aria-label="${w.name} 선택">${IC.check}</span></td>
      <td><b>${w.name}</b></td>
-     <td>${storeHtml(w.store)}</td>
+     <td>${wallStoreLabel(w,true)}</td>
      <td><span class="badge badge-gray">${(w.gw||w.cols)}×${(w.gh||w.rows)}</span> <span class="num" style="color:var(--text-3)">화면 ${w.cells.length}개 · ${w.orient||'가로형'}</span></td>
      <td class="num prog-mut">${wallPeriodLabel(w)}</td>
      <td class="num prog-mut">${wallTimeLabel(w)}</td>

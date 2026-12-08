@@ -232,7 +232,7 @@ Program 편성표     { id, name, broadcast:boolean, scopes:Scope[], blocks:Bloc
 
 ## 17. 비디오월 (`#walls`)
 
-여러 화면을 하나의 레이아웃으로 묶어 하나의 큰 화면처럼 운영. **일정은 비디오월 단위, 콘텐츠는 화면별**로 편성.
+여러 화면을 하나의 레이아웃으로 묶어 하나의 큰 화면처럼 운영. **일정은 비디오월 단위, 콘텐츠는 영역(타일)별**로 편성. 한 영역에 여러 매장의 화면을 함께 연결할 수 있다(§17-1).
 
 ### 파일/함수 (모두 `app/mod-panels.js`)
 - 렌더: `renderWallsPage(root)`(그리드/리스트) · `wallsRefresh()` · `wallsFiltered()`(검색+송출 상태 필터+정렬).
@@ -243,10 +243,13 @@ Program 편성표     { id, name, broadcast:boolean, scopes:Scope[], blocks:Bloc
 ### 데이터 구조 & 출처 (서버 연동 대상)
 | 데이터 | 출처(현재 Mock) | 형태 | 소비 위치 |
 |---|---|---|---|
-| `WALLS` | 하드코딩(mod-panels.js) | `{ id, name, store, rows, cols, cells:[panelId], tiles, cm, content, orient, broadcast, sd, ed, stime, etime }` | 목록·카드·상세 |
+| `WALLS` | 하드코딩(mod-panels.js) | `{ id, name, store, rows, cols, gw, gh, cells:[panelId], tiles:[{x,y,w,h,ps:[panelId]}], cm, content, orient, broadcast, sd, ed, stime, etime }` | 목록·카드·상세 |
 | `broadcast`/`sd`/`ed` | 하드코딩 | boolean · 'YYYY-MM-DD' · null(무기한) | `wallStatus` 상태 판정 |
 | `stime`/`etime` | 하드코딩 | '09:00' 등 | 시간 컬럼/칩 |
-| `cells` | PANELS 참조 | panelId[] | 구성(화면 수)·레이아웃 |
+| `cells` | PANELS 참조 | panelId[] — 모든 영역의 `ps`를 펼친 목록 | 구성(화면 수)·`p.wall` 연결 |
+| `tiles[].ps` | PANELS 참조 | 영역에 연결된 panelId[] (여러 매장 가능, 화면 하나는 한 영역에만) | 캔버스·영역별 콘텐츠 |
+| `cm` | 위저드 3단계 | `{panelId: contentRef}` — 같은 영역 화면은 항상 같은 값(`syncAreaCm`) | 영역 콘텐츠·편성 블록 `b.cm` |
+| `store` | 저장 시 계산 | 연결 화면이 한 매장뿐이면 그 storeId, 여러 매장이면 `null` (참고용) | 표시는 `wallStoreLabel(w)` 사용 |
 
 ### 상태값 (편성일정과 동일 모델)
 - `broadcast=false` → **미송출(`-`)**. 아니면 편성 기간(`sd~ed`)으로 판정: 시작 전 → **예약**, 종료 후 → **종료**, 그 외 → **송출 중**.
@@ -261,6 +264,18 @@ Program 편성표     { id, name, broadcast:boolean, scopes:Scope[], blocks:Bloc
 ### 제한사항 / 공용 코드 주의
 - `WALLS`/`cells`/`p.wall`은 **화면 관리와 공유**한다: 화면 관리 목록은 `p.wall`이 설정된 화면을 비디오월 카드로 접어 보여준다(`wallCardHtml`). 비디오월 삭제 시 `p.wall=null` 처리로 다시 개별 화면이 된다.
 - `SCHED`/`SB`/`wallSchedN`은 비디오월 편성과 연결된 공용 코드 — 구조 변경 시 화면 관리·편성일정 영향 범위 먼저 확인(§11).
+
+### 17-1. 위저드 2단계 — 여러 매장 화면 연결 (2026-12)
+- 매장 드롭다운 제거 → 검색(`#wb-q`, 매장명·화면명, `.sd-hl` 하이라이트) + 매장별 아코디언 목록(`wbGroups`). 매장 그룹은 화살표·매장명 클릭으로 접기/펼치기만 하고 체크박스·일괄 선택은 없다. 체크박스는 개별 화면에만.
+- 좌측 패널 300px(`.vwb-screen .wb-pool`). 매장명·화면명은 한 줄 말줄임(`.wb-trunc`), 실제로 잘린 경우에만 `title`로 전체 이름 표시.
+- 목록 스타일(styles.css 하단 '비디오월 2단계' 블록): 패널 padding 16 · 요소 간격 12 / 검색 `.input` 40px / 배치 현황 40px 한 줄(「영역 N」 · 「화면 N개 연결」) / 그룹 헤더 44px(매장명 14·600, 화면 수 13·400) / 화면 행 48px 한 줄(padding 12·16, 체크박스·Dot·텍스트 간격 10, 화면명 14·500 — 해상도·방향은 목록에서 표시 안 함) / 영역 배지 20px·13·500. 글자는 프로젝트 규칙상 최소 13px.
+- 좌측 하단 사용 방법 안내와 캔버스 하단 기능 설명 문구는 제거. 캔버스 하단에는 작업 상태(영역·화면 수, 빈 칸, 캔버스 크기)만 남긴다.
+- 캔버스 칸 클릭 = 배치 대상 영역(`activeT`, `.vwb-tile.on` Primary 테두리). 좌측 체크 = 그 영역에 연결/해제. 드래그(화면→칸, 칸↔칸 묶음 교환)는 그대로.
+- 칸은 화면 이름 대신 `화면 N개 연결`만 표시. 다른 영역에 연결된 화면은 `.pool-item.used` + 영역 배지, 체크 불가(클릭 시 해당 영역으로 이동), 드롭 시 차단 토스트.
+- 영역 번호: 빈 격자 포함 위→아래, 왼→오른쪽 순. 마법사 `areaNo` · 정보 Drawer `wallAreaNo(w,t)` 동일 규칙.
+- 3단계는 디자인 그대로, 행 단위만 화면 → 영역. 영역 콘텐츠는 `ps` 전부의 `cm`에 같이 저장.
+- 기본 이름: 한 매장 `<매장> 미디어월` / 여러 매장 `<첫 매장> 외 N곳 미디어월` / 없음 `공통 미디어월`.
+- `TODO(API)`: 저장 payload에 `tiles[].panelIds`로 전달, 매장 필드에 의존하지 말 것.
 
 ## 18. 비디오월 UI 개편 변경 내용
 
