@@ -2470,7 +2470,6 @@ function openWallWizard(existing,opts={}){
    tiles=tiles.filter(t=>t.ps.length||(t.x+t.w<=gw&&t.y+t.h<=gh));
    for(let y=0;y<gh;y++)for(let x=0;x<gw;x++){if(tileAt(x,y)<0)tiles.push({ps:[],x,y,w:1,h:1});}
    if(!tiles.includes(activeT))activeT=[...tiles].sort((a,b)=>a.y-b.y||a.x-b.x)[0]||null;
-   const filledN=tiles.filter(t=>t.ps.length).length,ghostN=tiles.length-filledN,linkedN=tiles.reduce((n,t)=>n+t.ps.length,0);
    body.innerHTML=`<div class="wall-build">
     <div class="wb-pool">
      <div class="search-wrap">${IC.search}<input class="input" id="wb-q" placeholder="매장명, 화면명 검색" value="${escT(wbQ)}" aria-label="매장명, 화면명 검색"></div>
@@ -2491,7 +2490,6 @@ function openWallWizard(existing,opts={}){
         <b>영역 ${areaNo(t)}</b><span class="sz">${n?`화면 ${n}개 연결`:'빈 칸 · 화면을 놓아주세요'}</span>
        </div>`}).join('')}
      </div></div>
-     <span style="font-size:13px;color:var(--text-2)">영역 ${filledN}개에 화면 ${linkedN}개 연결${ghostN?` · 빈 칸 ${ghostN}개`:''} · 캔버스 ${gw}×${gh} (${orient})</span>
     </div></div>`;
    /* 캔버스 실측 사이징 — 그리드는 콘텐츠 크기가 없으면 붕괴하므로, 스테이지 크기에 맞춰
       비율(가로형 16:9 유닛 / 세로형 9:16 유닛)을 유지한 실제 px 크기를 계산해 지정 */
