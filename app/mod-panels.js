@@ -1513,7 +1513,6 @@ function scopeLabel(sc){
  if(sc.type==='panel'){const p=panelOf(sc.id);return p?`${storeName(p.store)} · ${p.name}`:'화면';}
  return '';
 }
-const scopeKey=sc=>sc.type+':'+(sc.id||'');
 /* ═══════════ 편성일정 = 편성표(프로그램) 중심 구조 ═══════════
    하나의 편성표 안에 여러 일정(blocks)을 배치하고, 편성표 단위로 송출 대상(scopes)을 지정한다.
    · 송출 대상은 개별 일정이 아니라 편성표 전체에 적용된다.
@@ -1652,57 +1651,61 @@ function drawProgList(){
 }
 /* 송출 대상 셀 — 대상이 있으면 밑줄 링크(클릭 시 Drawer로 실제 적용 화면 조회), 없으면 정적 표시 */
 const progTgtCell=p=>{const s=progScopeSummary(p);return s?`<button class="prog-tgt-btn" data-tgt="${p.id}" title="적용 화면 보기"><span class="prog-tgt-tx">${s}</span></button>`:'<span class="prog-tgt-none">미지정</span>';};
-/* 송출 대상 상세 Drawer — 편성표명 + 적용 화면 수 + 범위 칩(초과 시 +N개 대상) + 실제 적용 화면 목록(검색)
-   + [송출 대상 변경](스코프 피커). 화면 정보 Drawer와 동일 컴포넌트 재사용. */
+/* 송출 대상 상세 Drawer(조회 전용) — 편성표명 / 검색 / 화면 N / 매장별 화면 목록(접기·펼치기) / [송출 화면 변경].
+   송출 대상 선택 Modal 우측 '선택된 화면' 목록과 같은 컴포넌트(.sd-group·.sd-store·.sd-panel·.sd-hl)를 쓰되 해제(×) 액션은 없다.
+   매장 범위 칩은 쓰지 않는다. */
 function openTargetDrawer(prog){
  const wrap=document.createElement('div');wrap.className='drawer-wrap';
- let q='',timer=null;
+ let q='',timer=null;const open=new Set(),closed=new Set();
  /* 로딩 스켈레톤 — 실제 앱에서 송출 대상(적용 화면) 데이터 조회에 1~2초가 걸리는 구간을 미니멀 시머로 안내.
     프로토타입은 데이터가 즉시 준비되므로 setTimeout으로 지연을 시뮬레이션한다. TODO(API): 실제 조회 완료 콜백에서 build() 호출로 대체. */
  const LOAD_MS=1200;
- const skelRows=n=>Array.from({length:n},(_,i)=>`<div class="tgt-row"><span class="skel tgt-skel-dot"></span><span class="skel tgt-skel-nm" style="max-width:${[68,52,60,46,64,56][i%6]}%"></span><span class="skel tgt-skel-store"></span></div>`).join('');
+ const escT=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ const hl=(text,ql)=>{const t=String(text);if(!ql)return escT(t);const low=t.toLowerCase();let out='',i=0,j;
+  while((j=low.indexOf(ql,i))>=0){out+=escT(t.slice(i,j))+`<mark class="sd-hl">${escT(t.slice(j,j+ql.length))}</mark>`;i=j+ql.length;}return out+escT(t.slice(i));};
+ const shell=(countHtml,bodyHtml,busy)=>`<div class="drawer tgt-drawer" role="dialog" aria-modal="true" ${busy?'aria-busy="true"':''}>
+   <div class="drawer-head"><div><h2>${escT(prog.name||'편성표')}</h2></div><button class="icon-btn" data-close aria-label="닫기">${IC.x}</button></div>
+   <div class="tgt-top"><div class="search-wrap tgt-search">${IC.search}<input class="input" id="tgt-q" placeholder="화면명, 매장명 검색" ${busy?'disabled':''}></div>
+    <div class="tgt-count">${countHtml}</div></div>
+   <div class="drawer-body" id="tgt-body">${bodyHtml}</div>
+   <div class="drawer-foot"><button class="btn btn-primary" id="tgt-change" style="flex:1" ${busy?'disabled':''}>송출 화면 변경</button></div>
+  </div>`;
  const renderLoading=()=>{
-  wrap.innerHTML=`<div class="drawer tgt-drawer" role="dialog" aria-modal="true" aria-busy="true">
-    <div class="drawer-head"><div><h2>${prog.name||'편성표'}</h2></div><button class="icon-btn" data-close style="margin-left:auto" aria-label="닫기">${IC.x}</button></div>
-    <div class="tgt-top">
-     <div class="tgt-count"><span class="skel tgt-skel-count"></span></div>
-     <div class="tgt-scope-chips"><span class="skel tgt-skel-chip" style="width:84px"></span><span class="skel tgt-skel-chip" style="width:62px"></span></div>
-    </div>
-    <div class="drawer-body"><div class="tgt-list">${skelRows(6)}</div></div>
-    <div class="drawer-foot"><button class="btn btn-primary" style="flex:1" disabled>${IC.monitor}송출 대상 변경</button></div>
-   </div>`;
+  wrap.innerHTML=shell('<span class="skel tgt-skel-count"></span>',`<div class="tgt-list">${Array.from({length:6},(_,i)=>`<div class="tgt-row"><span class="skel tgt-skel-dot"></span><span class="skel tgt-skel-nm" style="max-width:${[68,52,60,46,64,56][i]}%"></span></div>`).join('')}</div>`,true);
   wrap.querySelector('[data-close]').onclick=()=>{clearTimeout(timer);wrap.remove();};
  };
  const build=()=>{
   const ids=progUnique(prog);
-  const rows=ids.map(id=>{const p=panelOf(id);return {id,name:p?p.name:'화면',store:p?p.store:null,status:p?p.status:'off'};})
-   .sort((a,b)=>{const sa=storeName(a.store),sb=storeName(b.store);return sa===sb?a.name.localeCompare(b.name,'ko'):sa.localeCompare(sb,'ko');});
-  const scs=prog.scopes||[], MAXCHIP=2, CAP=400, showSearch=true;
-  const chipHtml=scs.length?scs.slice(0,MAXCHIP).map(sc=>{const range=sc.type!=='panel';return `<span class="chip on tgt-scope-chip">${scopeLabel(sc)}${range&&sc.type!=='all'?` · ${fmt(scopeCount(sc))}개`:''}</span>`}).join('')
-    +(scs.length>MAXCHIP?`<span class="chip tgt-scope-more">+ ${fmt(scs.length-MAXCHIP)}개 대상</span>`:'')
-   :`<span class="tgt-scope-none">송출 대상 없음</span>`;
-  wrap.innerHTML=`<div class="drawer tgt-drawer" role="dialog" aria-modal="true">
-    <div class="drawer-head"><div><h2>${prog.name||'편성표'}</h2></div><button class="icon-btn" data-close style="margin-left:auto" aria-label="닫기">${IC.x}</button></div>
-    <div class="tgt-top">
-     <div class="tgt-count">적용 화면 <b class="num">${fmt(ids.length)}개</b></div>
-     <div class="tgt-scope-chips">${chipHtml}</div>
-     ${showSearch?`<div class="search-wrap tgt-search">${IC.search}<input class="input input-sm" id="tgt-q" placeholder="화면명, 매장명 검색" value="${q.replace(/"/g,'&quot;')}"></div>`:''}
-    </div>
-    <div class="drawer-body"><div class="tgt-list" id="tgt-list"></div><div class="tgt-more" id="tgt-more"></div></div>
-    <div class="drawer-foot"><button class="btn btn-primary" id="tgt-change" style="flex:1">${IC.monitor}송출 대상 변경</button></div>
-   </div>`;
-  const listEl=wrap.querySelector('#tgt-list'),moreEl=wrap.querySelector('#tgt-more');
+  /* 매장별 묶기 — 매장 순서는 STORES 순서, 미지정은 맨 위. 매장 안 화면은 이름순 */
+  const by=new Map();
+  ids.forEach(id=>{const p=panelOf(id);if(!p)return;const k=p.store||NO_STORE_KEY;if(!by.has(k))by.set(k,[]);by.get(k).push(p);});
+  const order=new Map(STORES.map((s,i)=>[s.id,i]));
+  const keys=[...by.keys()].sort((a,b)=>a===NO_STORE_KEY?-1:b===NO_STORE_KEY?1:(order.get(a)??0)-(order.get(b)??0));
+  keys.forEach(k=>by.get(k).sort((a,b)=>a.name.localeCompare(b.name,'ko')));
+  wrap.innerHTML=shell(`화면 <b class="num">${fmt(ids.length)}</b>`,'',false);
+  const bodyEl=wrap.querySelector('#tgt-body');
+  const panelRow=(p,ql)=>`<div class="sd-panel"><span class="dot ${p.status==='on'?'on':'off'}" title="${p.status==='on'?'온라인':'오프라인'}"></span><span class="scope-panel-nm">${hl(p.name,ql)}</span></div>`;
   const renderList=()=>{
    const ql=q.trim().toLowerCase();
-   const filtered=ql?rows.filter(r=>r.name.toLowerCase().includes(ql)||storeName(r.store).toLowerCase().includes(ql)):rows;
-   const shown=filtered.slice(0,CAP);
-   listEl.innerHTML=shown.length?shown.map(r=>`<div class="tgt-row"><span class="dot ${r.status==='on'?'on':'off'}"></span><span class="tgt-nm">${r.name}</span><span class="tgt-store">${storeHtml(r.store)}</span></div>`).join('')
-    :`<div class="empty" style="padding:44px 20px"><b>${ql?'검색 결과가 없어요':'적용 화면이 없어요'}</b>${ql?'<span>화면명이나 매장명을 바꿔보세요</span>':'<span>[송출 대상 변경]으로 화면을 지정해보세요</span>'}</div>`;
-   moreEl.innerHTML=filtered.length>CAP?`${fmt(CAP)}개까지 표시했어요 · 검색으로 좁혀보세요 <span class="num">(총 ${fmt(filtered.length)}개)</span>`:'';
+   if(!ids.length){bodyEl.innerHTML='<div class="sd-empty"><b>적용 화면이 없어요</b><span>[송출 화면 변경]으로 화면을 지정해보세요.</span></div>';return;}
+   let h='',shown=0;
+   keys.forEach(k=>{
+    const name=k===NO_STORE_KEY?NO_STORE:storeName(k),ps=by.get(k);
+    const list=!ql||name.toLowerCase().includes(ql)?ps:ps.filter(p=>p.name.toLowerCase().includes(ql));
+    if(!list.length)return;shown++;
+    const exp=!!ql||open.has(k)||(keys.length<=3&&!closed.has(k));
+    h+=`<div class="sd-group ${exp?'open':''}">
+     <div class="sd-store"><button class="scope-chev-btn" data-tgexp="${k}" aria-label="${exp?'접기':'펼치기'}" aria-expanded="${exp}"><span class="scope-chev ${exp?'exp':''}">${IC.chev}</span></button>
+      <b class="sd-store-nm" data-tgexp="${k}">${hl(name,ql)}</b><span class="scope-cnt num">${fmt(ps.length)}</span></div>
+     ${exp?`<div class="sd-panels">${list.map(p=>panelRow(p,ql)).join('')}</div>`:''}</div>`;
+   });
+   bodyEl.innerHTML=shown?h:'<div class="sd-empty"><b>검색 결과가 없어요</b><span>화면명이나 매장명을 바꿔보세요.</span></div>';
   };
+  bodyEl.addEventListener('click',e=>{const ex=e.target.closest('[data-tgexp]');if(!ex)return;const k=ex.dataset.tgexp,isOpen=!!ex.closest('.sd-group').querySelector('.sd-panels');
+   if(isOpen){open.delete(k);closed.add(k);}else{open.add(k);closed.delete(k);}renderList();});
   renderList();
   wrap.querySelector('[data-close]').onclick=()=>wrap.remove();
-  const qi=wrap.querySelector('#tgt-q'); if(qi)qi.oninput=()=>{q=qi.value;renderList();};
+  const qi=wrap.querySelector('#tgt-q');qi.value=q;qi.oninput=()=>{q=qi.value;renderList();};
   wrap.querySelector('#tgt-change').onclick=()=>openScopePicker({scopes:prog.scopes,onChange:()=>{q='';build();if(typeof drawProgList==='function')drawProgList();}});
  };
  renderLoading();
@@ -1766,49 +1769,16 @@ function openProgramEditor(prog,isNew){
  if(first)openBlockSide(blockCfg(first));else renderProgSideEmpty();
 }
 const blockCfg=b=>({edit:b,days:curProg.blocks.filter(x=>x.gid===b.gid).map(x=>x.day),s:b.s,e:b.e,content:b.content,type:b.type,sd:b.sd,ed:b.ed,color:b.color});
-/* 가로 스크롤 칩 영역 공용 — 세로 휠→가로 이동(트랙패드·Shift+휠 포함) + ‹/› 버튼(양끝 Disabled) + 가장자리 페이드.
-   스크롤은 해당 영역 내부에서만 처리해 본문/모달 스크롤과 분리한다. */
-const CHEV_L='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg>';
-const CHEV_R='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>';
-function wireChipScroller(scrollEl,prevBtn,nextBtn,wrapEl){
- if(!scrollEl)return ()=>{};
- const update=()=>{
-  if(!scrollEl.isConnected){window.removeEventListener('resize',update);return;}
-  const overflow=scrollEl.scrollWidth-scrollEl.clientWidth>2;
-  if(wrapEl)wrapEl.classList.toggle('scrollable',overflow);
-  const atStart=scrollEl.scrollLeft<=1,atEnd=scrollEl.scrollLeft>=scrollEl.scrollWidth-scrollEl.clientWidth-1;
-  if(prevBtn)prevBtn.disabled=!overflow||atStart;
-  if(nextBtn)nextBtn.disabled=!overflow||atEnd;
-  scrollEl.classList.remove('mask-l','mask-r','mask-both');
-  if(overflow)scrollEl.classList.add(!atStart&&!atEnd?'mask-both':!atStart?'mask-l':'mask-r');
- };
- const step=()=>Math.max(160,Math.round(scrollEl.clientWidth*0.72));
- if(prevBtn)prevBtn.onclick=()=>scrollEl.scrollBy({left:-step(),behavior:'smooth'});
- if(nextBtn)nextBtn.onclick=()=>scrollEl.scrollBy({left:step(),behavior:'smooth'});
- scrollEl.addEventListener('wheel',e=>{if(scrollEl.scrollWidth-scrollEl.clientWidth<=1)return;const d=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;if(!d)return;scrollEl.scrollLeft+=d;e.preventDefault();},{passive:false});
- scrollEl.addEventListener('scroll',update,{passive:true});
- window.addEventListener('resize',update);
- update();
- return update;
-}
+/* 상단 송출 대상 요약 — [아이콘] 송출 대상 · N개 화면 ……… [대상 변경](오른쪽 끝) 한 줄(칩 나열 없음).
+   선택이 수천 개여도 높이·폭이 바뀌지 않는다. 상세 구성 확인·수정은 대상 선택 Modal(openScopePicker)에서 한다. */
 function renderProgTargets(){
- const el=$('#prog-targets'),scs=curProg.scopes,uniq=progUnique(curProg).length;
- if(!scs.length){
-  el.innerHTML=`<span class="sc-tg-label">송출 대상</span><button class="btn btn-sm sc-tg-pick" id="prog-pick">${IC.monitor}화면 선택하기</button><span class="sc-tg-hint">${IC.info}이 편성표의 <b>모든 일정</b>이 선택한 화면에 함께 적용돼요.</span>`;
- }else{
-  const chipsHtml=scs.map(sc=>{const range=sc.type!=='panel';const cnt=range&&sc.type!=='all'?` · ${fmt(scopeCount(sc))}개`:'';
-   return `<span class="chip on sc-tg-chip"><span class="sc-tg-chip-tx">${scopeLabel(sc)}${cnt}</span><button class="x" data-prm="${scopeKey(sc)}" aria-label="대상에서 제외">${IC.xs}</button></span>`}).join('');
-  el.innerHTML=`<span class="sc-tg-label">송출 대상 <b class="num">${fmt(uniq)}개 화면</b></span>
-   <div class="sc-tg-scroller" id="tg-wrap">
-    <button class="scope-chip-nav prev" id="tg-prev" tabindex="-1" aria-label="이전 대상 보기">${CHEV_L}</button>
-    <div class="sc-tg-chips" id="tg-scroll">${chipsHtml}</div>
-    <button class="scope-chip-nav next" id="tg-next" tabindex="-1" aria-label="다음 대상 보기">${CHEV_R}</button>
-   </div>
-   <button class="btn btn-sm sc-tg-pick" id="prog-pick">${IC.monitor}대상 변경</button>`;
-  wireChipScroller($('#tg-scroll'),$('#tg-prev'),$('#tg-next'),$('#tg-wrap'));
- }
+ const el=$('#prog-targets'),n=progUnique(curProg).length;
+ el.innerHTML=`<span class="sc-tg-ic" aria-hidden="true">${IC.monitor}</span><span class="sc-tg-label">송출 대상</span>
+  ${n?`<span class="sc-tg-count"><b class="num">${fmt(n)}</b>개 화면</span>`
+     :`<span class="sc-tg-count none">선택한 화면 없음</span>`}
+  ${n?'':`<span class="sc-tg-hint">${IC.info}이 편성표의 <b>모든 일정</b>이 선택한 화면에 함께 적용돼요.</span>`}
+  <button class="btn btn-sm sc-tg-pick" id="prog-pick">${n?'대상 변경':'화면 선택하기'}</button>`;
  el.querySelector('#prog-pick').onclick=()=>openScopePicker({scopes:curProg.scopes,onChange:renderProgTargets});
- el.querySelectorAll('[data-prm]').forEach(b=>b.onclick=()=>{curProg.scopes=curProg.scopes.filter(sc=>scopeKey(sc)!==b.dataset.prm);renderProgTargets();});
 }
 function renderProgCal(){
  const head=$('#cal-head'),gridEl=$('#cal-grid'),blocks=curProg.blocks;
@@ -1834,7 +1804,7 @@ function renderProgCal(){
  gridEl.style.display='';   /* 월 뷰에서 설정된 inline display:block 해제 → CSS의 grid 레이아웃 복원 */
  $('#cal-range').textContent='2026년 6월 29일 – 7월 5일';$('#cal-hint').textContent='빈 시간을 클릭하면 일정을 등록할 수 있어요';
  head.style.gridTemplateColumns='';
- head.innerHTML='<div class="cell"></div>'+DAYS.map((d,i)=>`<div class="cell ${i===TODAY?'today':''}">${d.split(' ')[0]}<span class="d num">${d.split(' ')[1]}</span></div>`).join('');
+ head.innerHTML='<div class="cell"></div>'+DAYS.map((d,i)=>`<div class="cell ${i===TODAY?'today':''}"><span class="w">${d.split(' ')[0]}</span><span class="d num">${d.split(' ')[1]}</span></div>`).join('');
  const hours=[];for(let h=7;h<23;h++)hours.push(h);
  let cols='';
  for(let d=0;d<7;d++){
@@ -1996,16 +1966,21 @@ $('#cal-today')&&($('#cal-today').onclick=()=>{pcalMode='week';renderProgCal();}
 $('#cal-prev')&&($('#cal-prev').onclick=()=>toast('데모에서는 이번 주만 제공돼요.'));
 $('#cal-next')&&($('#cal-next').onclick=()=>toast('데모에서는 이번 주만 제공돼요.'));
 $$('#cal-mode [data-calm]').forEach(b=>b.onclick=()=>{pcalMode=b.dataset.calm;renderProgCal();});
-/* 적용 대상 추가 — 대형 Modal · 탭 없이 하나의 공간에서 전체/매장(지역→매장→화면)/그룹/미지정/개별 화면을
-   통합 탐색하며 여러 범위를 동시에 다중 선택. 선택 상태는 Modal 전체에서 유지되고 [선택 완료] 시에만 반영된다.
-   Footer는 선택 범위 칩 + 중복 제거한 실제 고유 화면 수를 고정 표시. */
+/* 적용 대상 추가 — 듀얼 리스트 Modal. 선택 상태는 Modal 전체에서 유지되고 [선택 완료] 시에만 편성표에 반영된다.
+   · 좌측(약 62%): 선택 가능한 전체 목록 — 전체/매장(지역→매장→화면)/그룹/미지정 탐색·검색·다중 선택
+   · 우측(약 38%): 선택된 화면 — 매장별 그룹·접기/펼치기·개별/매장 단위 해제·선택 화면만 검색
+   · 하단 고정 액션 바: 선택 화면 수 + [전체 해제] + [취소] + [선택 완료] — 선택 항목 칩 나열은 쓰지 않는다(대량 선택 대응)
+   · 좌·우 목록과 개수는 같은 selSet을 보고 sync()로 함께 갱신된다. 두 영역은 높이가 같고 목록만 각각 스크롤된다. */
 function openScopePicker(state){
- let q='';
+ let q='',qPage=1;
+ const SEARCH_PAGE=30,REGION_STEP=40;
  const expRegions=new Set(), expUnits=new Set();           /* expUnits: 매장/그룹/미지정 펼침(key 기준) */
- /* 데이터 캐시 (편성 가능 화면만) */
+ const regionMore={};                                       /* 지역별로 더 보여준 매장 수 */
+ /* 데이터 캐시 (편성 가능 화면만) — 화면 수천 개에서도 조회가 빠르도록 id→화면 Map 사용 */
+ const PM=new Map(PANELS.map(p=>[p.id,p]));
  const schedByStore={}; PANELS.forEach(p=>{if(SCHEDULABLE(p)){const k=p.store||NO_STORE_KEY;(schedByStore[k]=schedByStore[k]||[]).push(p.id);}});
  const storePanels=sid=>schedByStore[sid]||[];
- const groupPanels=g=>g?(g.ids||[]).filter(id=>SCHEDULABLE(panelOf(id))):[];
+ const groupPanels=g=>g?(g.ids||[]).filter(id=>SCHEDULABLE(PM.get(id))):[];
  const ALL_IDS=PANELS.filter(SCHEDULABLE).map(p=>p.id);
  const ALL_CNT=ALL_IDS.length;
  const UNASSIGNED=schedByStore[NO_STORE_KEY]||[];
@@ -2014,18 +1989,20 @@ function openScopePicker(state){
  const selSet=new Set();
  (state.scopes||[]).forEach(sc=>scopeIds(sc).forEach(id=>selSet.add(id)));
  const panelsOfKey=key=>key==='unassigned:'?UNASSIGNED:key.startsWith('store:')?storePanels(key.slice(6)):key.startsWith('group:')?groupPanels(GROUPS.find(g=>g.id===key.slice(6))):[];
- const idsState=ids=>{if(!ids.length)return 'none';let s=0;ids.forEach(id=>{if(selSet.has(id))s++;});return s===0?'none':s===ids.length?'full':'partial';};
+ const selCount=ids=>{let s=0;ids.forEach(id=>{if(selSet.has(id))s++;});return s;};
+ const idsState=ids=>{if(!ids.length)return 'none';const s=selCount(ids);return s===0?'none':s===ids.length?'full':'partial';};
  const allState=()=>{const s=selSet.size;return s===0?'none':s>=ALL_CNT?'full':'partial';};
  const setIds=(ids,on)=>ids.forEach(id=>{on?selSet.add(id):selSet.delete(id);});
  const toggleIds=ids=>setIds(ids,idsState(ids)!=='full');   /* 전체선택 상태면 해제, 아니면 전부 선택 */
  const togglePanel=pid=>{selSet.has(pid)?selSet.delete(pid):selSet.add(pid);};
  const toggleAll=()=>{if(selSet.size>=ALL_CNT)selSet.clear();else setIds(ALL_IDS,true);};
- /* selSet → scopes(칩·저장용): 완전 선택된 매장/그룹은 하나로 묶고, 나머지는 개별 화면으로 */
+ const storeKeyOf=pid=>PM.get(pid)?.store||NO_STORE_KEY;
+ /* selSet → scopes(저장용): 완전 선택된 매장/그룹은 하나로 묶고, 나머지는 개별 화면으로 */
  const selToScopes=()=>{
   if(!selSet.size)return [];
   if(selSet.size>=ALL_CNT)return [{type:'all'}];
   const scopes=[],covered=new Set();
-  /* 그룹 우선 묶음(사용자가 그룹을 고르면 그룹 칩으로) → 매장 → 미지정 → 남은 개별 화면 */
+  /* 그룹 우선 묶음(사용자가 그룹을 고르면 그룹 범위로) → 매장 → 미지정 → 남은 개별 화면 */
   GROUPS.forEach(g=>{const ps=groupPanels(g);if(ps.length&&ps.every(id=>selSet.has(id))&&ps.some(id=>!covered.has(id))){scopes.push({type:'group',id:g.id});ps.forEach(id=>covered.add(id));}});
   STORES.forEach(s=>{const ps=storePanels(s.id);if(ps.length&&ps.every(id=>selSet.has(id))&&ps.some(id=>!covered.has(id))){scopes.push({type:'store',id:s.id});ps.forEach(id=>covered.add(id));}});
   if(UNASSIGNED.length&&UNASSIGNED.every(id=>selSet.has(id))&&UNASSIGNED.some(id=>!covered.has(id))){scopes.push({type:'unassigned'});UNASSIGNED.forEach(id=>covered.add(id));}
@@ -2033,93 +2010,164 @@ function openScopePicker(state){
   return scopes;
  };
  const CK=(on,ind)=>`<span class="checkbox ${on?'on':ind?'ind':''}">${on?IC.check:''}</span>`;
+ /* 개수 표기(좌·우 공용) — 선택 없음: 전체 수 / 일부: '선택 / 전체'(선택 수만 진하게) / 전부: 전체 수 */
+ const cntHtml=(k,n)=>`<span class="scope-cnt num ${k&&k===n?'full':''}">${k&&k<n?`<b>${fmt(k)}</b> / ${fmt(n)}`:fmt(n)}</span>`;
  const ov=openModal(`
   <div class="modal-head"><h2>적용 대상 추가</h2><div class="sub">편성표를 송출할 대상을 선택하세요. 여러 범위를 함께 선택할 수 있어요.</div><button class="icon-btn" data-close aria-label="닫기">${IC.x}</button></div>
-  <div class="scope-searchbar"><div class="search-wrap">${IC.search}<input class="input input-sm" id="scope-q" placeholder="매장 · 지역 · 그룹 검색"></div></div>
-  <div class="scope-scroll" id="scope-scroll"></div>
+  <div class="scope-dual">
+   <section class="scope-left" aria-label="선택 가능한 화면">
+    <div class="sl-head"><b>화면 목록</b></div>
+    <div class="scope-searchbar"><div class="search-wrap">${IC.search}<input class="input input-sm" id="scope-q" placeholder="매장 · 지역 · 그룹 검색"></div></div>
+    <div class="scope-scroll" id="scope-scroll"></div>
+   </section>
+   <section class="scope-right" aria-label="선택된 화면">
+    <div class="sr-head"><b>선택된 화면</b><span class="sr-n" id="sr-n"></span><button type="button" class="scope-textbtn sr-clear" id="sr-clear" disabled>전체 해제</button></div>
+    <div class="sr-search"><div class="search-wrap">${IC.search}<input class="input input-sm" id="sd-q" placeholder="선택된 화면 · 매장 검색"></div></div>
+    <div class="sr-body" id="sd-body"></div>
+   </section>
+  </div>
   <div class="scope-foot" id="scope-foot"></div>`,
- {width:'720px',cls:'scope-modal',onMount:o=>{
+ {width:'1080px',cls:'scope-modal',onMount:o=>{
   const scroll=o.querySelector('#scope-scroll'),foot=o.querySelector('#scope-foot');
   const qin=o.querySelector('#scope-q');
-  qin.oninput=()=>{q=qin.value.trim().toLowerCase();drawBody();};
-  /* 매장·그룹·미지정 공용 행 — 체크박스(전체/일부/미선택) + 펼침 화살표 + 하위 화면(개별 ID 기준) */
-  function unitRow(name,sub,key,panels){
-   const st=idsState(panels),cnt=panels.length,exp=!!q||expUnits.has(key);
+  qin.oninput=()=>{q=qin.value.trim().toLowerCase();qPage=1;drawBody();};
+  /* 매장·그룹·미지정 공용 행 — [펼침][체크(전체/일부/미선택)][이름·보조][개수] + 하위 화면(개별 ID 기준).
+     lv = 계층 깊이(0: 최상위 · 1: 지역 안 매장). 하위 화면은 lv+1 로 들여쓴다(단계당 24px, CSS .lv*) */
+  function unitRow(name,sub,key,panels,lv=0){
+   const k=selCount(panels),n=panels.length,st=k===0?'none':k===n?'full':'partial',exp=expUnits.has(key);
    return `<div class="scope-store">
-    <div class="scope-item scope-store-row" data-unit="${key}">
+    <div class="scope-item slv${lv} ${st==='full'?'sel':''}" data-unit="${key}">
+     <button class="scope-chev-btn" data-unitexp="${key}" aria-label="${exp?'접기':'펼치기'}" aria-expanded="${exp}"><span class="scope-chev ${exp?'exp':''}">${IC.chev}</span></button>
      <span class="ck-hit" data-unit="${key}">${CK(st==='full',st==='partial')}</span>
-     <button class="scope-chev-btn" data-unitexp="${key}"><span class="scope-chev ${exp?'exp':''}">${IC.chev}</span></button>
-     <span class="scope-item-tx" data-unit="${key}"><b>${name}</b><span>${st==='partial'?'일부 선택됨 · 클릭하면 전체 선택':sub}</span></span>
-     <span class="scope-cnt num">${fmt(cnt)}개</span>
+     <span class="scope-item-tx" data-unit="${key}"><b>${name}</b>${sub?`<span>${sub}</span>`:''}</span>
+     ${cntHtml(k,n)}
     </div>
-    ${exp?`<div class="scope-panels">${panels.map(id=>{const p=panelOf(id),ck=selSet.has(id);return `<div class="scope-panel ${ck?'sel':''}" data-panel="${id}">${CK(ck)}<span class="dot ${p.status==='on'?'on':'off'}"></span><span class="scope-panel-nm">${p.name}</span></div>`}).join('')}</div>`:''}
+    ${exp?`<div class="scope-panels">${panels.map(id=>{const p=PM.get(id),ck=selSet.has(id);return `<div class="scope-panel slv${lv+1} ${ck?'sel':''}" data-panel="${id}"><span class="scope-chev-sp"></span>${CK(ck)}<span class="dot ${p.status==='on'?'on':'off'}"></span><span class="scope-panel-nm">${p.name}</span></div>`}).join('')}</div>`:''}
    </div>`;
+  }
+  const storeRow=s=>unitRow(s.name,'','store:'+s.id,storePanels(s.id),1);
+  /* 지역 펼침 목록 — 매장이 많으면 40곳씩 '더 보기' */
+  function regionBlock(id,name,stores,meta){
+   const exp=expRegions.has(id),lim=regionMore[id]||REGION_STEP,show=stores.slice(0,lim);
+   return `<div class="scope-region"><button class="scope-region-h slv0" data-region="${id}" aria-expanded="${exp}"><span class="scope-chev-btn" aria-hidden="true"><span class="scope-chev ${exp?'exp':''}">${IC.chev}</span></span><span class="scope-ck-sp"></span><b>${name}</b><span class="scope-region-meta">${meta}</span></button>${exp?`<div class="scope-region-body">${show.map(storeRow).join('')}${stores.length>lim?`<button class="scope-more-btn" data-rmore="${id}">매장 ${fmt(Math.min(REGION_STEP,stores.length-lim))}곳 더 보기 <span>(남은 ${fmt(stores.length-lim)}곳)</span></button>`:''}</div>`:''}</div>`;
+  }
+  /* 검색 결과(매장) — 지역 구분 없이 평면 목록 · 30곳씩 페이지. 일괄 선택은 '검색 결과 전체' 하나(텍스트 버튼) */
+  let searchUnits=[];
+  function searchHtml(){
+   const units=[];
+   if(UNASSIGNED.length&&'미지정'.includes(q))units.push({key:'unassigned:',name:'미지정',sub:'매장이 지정되지 않은 화면',ids:UNASSIGNED});
+   const regionName=s=>(REGIONS.find(r=>r.id===s.region)||{name:NO_REGION}).name;
+   STORES.forEach(s=>{if(!storePanels(s.id).length)return;const rn=regionName(s);if(s.name.toLowerCase().includes(q)||rn.toLowerCase().includes(q))units.push({key:'store:'+s.id,name:s.name,sub:rn,ids:storePanels(s.id)});});
+   searchUnits=units;
+   if(!units.length)return '';
+   const pages=Math.max(1,Math.ceil(units.length/SEARCH_PAGE));if(qPage>pages)qPage=pages;
+   const page=units.slice((qPage-1)*SEARCH_PAGE,qPage*SEARCH_PAGE);
+   const allIds=units.flatMap(u=>u.ids),allFull=idsState(allIds)==='full';
+   return `<div class="scope-sec"><div class="scope-qbar">
+     <span class="scope-qbar-tx">매장 <b class="num">${fmt(units.length)}</b>곳 · 화면 <b class="num">${fmt(allIds.length)}</b>개</span>
+     <button type="button" class="scope-textbtn" data-qsel>${allFull?'검색 결과 전체 해제':'검색 결과 전체 선택'}</button></div>
+    ${page.map(u=>unitRow(u.name,u.sub,u.key,u.ids)).join('')}
+    ${pages>1?`<div class="scope-pager"><button class="icon-btn" data-qpg="-1" ${qPage<=1?'disabled':''} aria-label="이전 페이지">${IC.chev}</button><span class="num">${qPage} / ${pages}</span><button class="icon-btn" data-qpg="1" ${qPage>=pages?'disabled':''} aria-label="다음 페이지">${IC.chev}</button></div>`:''}</div>`;
   }
   function drawBody(){
    const prev=scroll.scrollTop;
    let html='';
-   /* 전체 화면 */
-   if(!q||'전체 화면'.includes(q)){const ast=allState();html+=`<div class="scope-sec"><div class="scope-sec-h">전체 화면</div>
-    <div class="scope-item scope-all ${ast==='full'?'sel':''}" data-all>${CK(ast==='full',ast==='partial')}<span class="scope-item-tx"><b>전체 화면</b><span>모든 편성 가능 화면에 적용</span></span><span class="scope-cnt num">${fmt(ALL_CNT)}개</span></div></div>`;}
-   /* 매장 — 맨 위 '미지정' + 지역 → 매장 → 화면 */
-   let storeInner='';
-   if(UNASSIGNED.length&&(!q||'미지정'.includes(q))) storeInner+=unitRow('미지정','매장이 지정되지 않은 화면 전체','unassigned:',UNASSIGNED);
-   /* 지역 미설정 — 매장은 지정됐지만 지역(시/도)이 없는 매장 묶음 (지역 그룹과 동일한 펼침·개별 매장 선택) */
-   const nrStores=noRegionStores().filter(s=>storePanels(s.id).length&&(!q||s.name.toLowerCase().includes(q)||NO_REGION.toLowerCase().includes(q)));
-   if(nrStores.length){
-    const exp=!!q||expRegions.has(NO_REGION_ID),show=q?nrStores:nrStores.slice(0,40);
-    const npc=nrStores.reduce((n,s)=>n+storePanels(s.id).length,0);
-    storeInner+=`<div class="scope-region"><button class="scope-region-h" data-region="${NO_REGION_ID}"><span class="scope-chev ${exp?'exp':''}">${IC.chev}</span><b>${NO_REGION}</b><span class="scope-region-meta">매장 ${fmt(nrStores.length)} · 화면 ${fmt(npc)}</span></button>${exp?`<div class="scope-region-body">${show.map(s=>unitRow(`${s.name} 전체`,'이 매장의 편성 가능한 화면 전체','store:'+s.id,storePanels(s.id))).join('')}${!q&&nrStores.length>40?`<div class="scope-more">지역 미설정 매장이 ${fmt(nrStores.length)}개예요 · 상단 검색으로 좁혀보세요</div>`:''}</div>`:''}</div>`;
+   if(q){
+    html+=searchHtml();
+   }else{
+    /* 전체 화면 */
+    const ast=allState();html+=`<div class="scope-sec">
+     <div class="scope-item scope-all slv0 ${ast==='full'?'sel':''}" data-all><span class="scope-chev-sp"></span>${CK(ast==='full',ast==='partial')}<span class="scope-item-tx"><b>전체 화면</b><span>모든 편성 가능 화면에 적용</span></span>${cntHtml(ast==='full'?ALL_CNT:0,ALL_CNT)}</div></div>`;
+    /* 매장 — 맨 위 '미지정' + 지역 미설정 + 지역 → 매장 → 화면 */
+    let storeInner='';
+    if(UNASSIGNED.length)storeInner+=unitRow('미지정','매장이 지정되지 않은 화면 전체','unassigned:',UNASSIGNED);
+    const nrStores=noRegionStores().filter(s=>storePanels(s.id).length);
+    if(nrStores.length)storeInner+=regionBlock(NO_REGION_ID,NO_REGION,nrStores,`매장 ${fmt(nrStores.length)} · 화면 ${fmt(nrStores.reduce((n,s)=>n+storePanels(s.id).length,0))}`);
+    storeInner+=REGIONS.map(region=>{
+     const stores=region.storeIds.map(storeOf).filter(s=>s&&storePanels(s.id).length);
+     return stores.length?regionBlock(region.id,region.name,stores,`매장 ${fmt(region.storeIds.length)} · 화면 ${fmt(regionPanels(region))}`):'';
+    }).join('');
+    if(storeInner.trim()) html+=`<div class="scope-sec"><div class="scope-sec-h">매장</div>${storeInner}</div>`;
    }
-   storeInner+=REGIONS.map(region=>{
-    const stores=region.storeIds.map(storeOf).filter(s=>s&&storePanels(s.id).length&&(!q||s.name.toLowerCase().includes(q)||region.name.toLowerCase().includes(q)));
-    if(!stores.length)return '';
-    const exp=!!q||expRegions.has(region.id),show=q?stores:stores.slice(0,40);
-    return `<div class="scope-region"><button class="scope-region-h" data-region="${region.id}"><span class="scope-chev ${exp?'exp':''}">${IC.chev}</span><b>${region.name}</b><span class="scope-region-meta">매장 ${fmt(region.storeIds.length)} · 화면 ${fmt(regionPanels(region))}</span></button>${exp?`<div class="scope-region-body">${show.map(s=>unitRow(`${s.name} 전체`,'이 매장의 편성 가능한 화면 전체','store:'+s.id,storePanels(s.id))).join('')}${!q&&stores.length>40?`<div class="scope-more">이 지역 매장이 ${fmt(stores.length)}개예요 · 상단 검색으로 좁혀보세요</div>`:''}</div>`:''}</div>`;
-   }).join('');
-   if(storeInner.trim()) html+=`<div class="scope-sec"><div class="scope-sec-h">매장</div>${storeInner}</div>`;
    /* 그룹 — 매장과 동일한 계층 구조(펼침·개별 화면·부분선택) */
    const groups=GROUPS.filter(g=>groupPanels(g).length&&(!q||g.name.toLowerCase().includes(q)));
    if(groups.length) html+=`<div class="scope-sec"><div class="scope-sec-h">그룹</div>${groups.map(g=>unitRow(g.name,'그룹에 속한 화면 전체','group:'+g.id,groupPanels(g))).join('')}</div>`;
    if(!html.trim()) html=`<div class="scope-empty">검색 결과가 없어요</div>`;
    scroll.innerHTML=html; scroll.scrollTop=prev;
-   drawFoot();
+   drawCounts();
   }
-  /* Sticky Footer — 정적 셸 1회 생성(칩 컨테이너·좌우 네비·CTA), 이후 drawFoot는 내용만 갱신 */
-  foot.innerHTML=`
-   <div class="scope-foot-sel"><span class="scope-foot-label">선택 대상</span>
-    <div class="scope-chip-wrap" id="scope-chip-wrap">
-     <button class="scope-chip-nav prev" id="scope-chip-prev" aria-label="이전 대상 보기" tabindex="-1">${CHEV_L}</button>
-     <div class="scope-foot-chips" id="scope-chip-scroll"></div>
-     <button class="scope-chip-nav next" id="scope-chip-next" aria-label="다음 대상 보기" tabindex="-1">${CHEV_R}</button>
-    </div></div>
-   <div class="scope-foot-act"><span class="scope-foot-dup" id="scope-foot-dup" hidden></span><span class="grow"></span><span class="scope-foot-total" id="scope-foot-total"></span><button class="btn" data-close>취소</button><button class="btn btn-primary" id="scope-done" disabled>선택 완료</button></div>`;
-  const chipWrap=foot.querySelector('#scope-chip-wrap'),chipScroll=foot.querySelector('#scope-chip-scroll'),
-        prevBtn=foot.querySelector('#scope-chip-prev'),nextBtn=foot.querySelector('#scope-chip-next'),
-        totalEl=foot.querySelector('#scope-foot-total'),dupEl=foot.querySelector('#scope-foot-dup'),doneBtn=foot.querySelector('#scope-done');
+  /* 하단 고정 액션 바(선택 개수 · 취소 · 선택 완료) — 정적 셸은 1회 생성, 이후 숫자·활성 상태만 갱신 */
+  foot.innerHTML=`<span class="grow"></span><span class="scope-foot-total" id="scope-foot-total"></span><button class="btn" data-close>취소</button><button class="btn btn-primary" id="scope-done" disabled>선택 완료</button>`;
+  const totalEl=foot.querySelector('#scope-foot-total'),clearBtn=o.querySelector('#sr-clear'),doneBtn=foot.querySelector('#scope-done');
+  function drawCounts(){
+   const n=selSet.size;
+   totalEl.innerHTML=n?`<b class="num">${fmt(n)}</b>개 선택`:'선택한 화면 없음';
+   clearBtn.disabled=!n;doneBtn.disabled=!n;
+  }
+  /* 좌·우 목록과 개수를 한 번에 맞춘다 */
+  const sync=()=>{drawBody();renderSel();};
   foot.querySelector('[data-close]').onclick=()=>ov.remove();
   doneBtn.onclick=()=>{if(doneBtn.disabled)return;state.scopes.splice(0,state.scopes.length,...selToScopes());state.onChange&&state.onChange();ov.remove();};
-  const updateChipNav=wireChipScroller(chipScroll,prevBtn,nextBtn,chipWrap);
-  chipScroll.addEventListener('click',e=>{const rc=e.target.closest('[data-rmchip]');if(rc){const sc=(foot._scopes||[]).find(s=>scopeKey(s)===rc.dataset.rmchip);if(sc)scopeIds(sc).forEach(id=>selSet.delete(id));drawBody();}});
-  function drawFoot(){
-   const scopes=selToScopes(); foot._scopes=scopes;
-   chipScroll.innerHTML=scopes.length?scopes.map(sc=>{const range=sc.type!=='panel';const cnt=range&&sc.type!=='all'?` · ${fmt(scopeCount(sc))}`:'';
-    return `<span class="chip on chip-range scope-chip"><span class="scope-chip-tx">${scopeLabel(sc)}${cnt}</span><button class="x" data-rmchip="${scopeKey(sc)}" aria-label="제외">${IC.xs}</button></span>`}).join('')
-    :`<span class="scope-foot-empty">아직 선택한 대상이 없어요</span>`;
-   totalEl.innerHTML=`총 <b class="num">${fmt(selSet.size)}</b> 개 화면`;
-   dupEl.hidden=true;
-   doneBtn.disabled=!selSet.size;
-   chipScroll.scrollLeft=0; updateChipNav();
+  clearBtn.onclick=()=>{if(!selSet.size)return;const prev=[...selSet];selSet.clear();sync();
+   toast(`선택한 화면 ${fmt(prev.length)}개를 모두 해제했어요.`,{action:'실행 취소',onAction:()=>{if(!ov.isConnected)return;prev.forEach(id=>selSet.add(id));sync();}});};
+  /* ── 우측: 선택된 화면 — 매장별 그룹 · 접기/펼치기 · 개별/매장 단위 해제 · 선택 화면만 검색 ── */
+  let dq='';const selOpen=new Set(),selClosed=new Set(); /* 사용자가 직접 펼치거나 접은 매장 */
+  const storeOrder=new Map(STORES.map((s,i)=>[s.id,i]));
+  const selBody=o.querySelector('#sd-body'),selN=o.querySelector('#sr-n');
+  o.querySelector('#sd-q').oninput=e=>{dq=e.target.value.trim().toLowerCase();renderSel();};
+  /* 검색어 강조 — 일치하는 부분만 <mark>로 감싼다(대소문자 무시, 여러 번 일치 시 모두). 나머지는 HTML 이스케이프 */
+  const escT=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const hl=(text,q)=>{
+   const t=String(text);if(!q)return escT(t);
+   const low=t.toLowerCase();let out='',i=0,j;
+   while((j=low.indexOf(q,i))>=0){out+=escT(t.slice(i,j))+`<mark class="sd-hl">${escT(t.slice(j,j+q.length))}</mark>`;i=j+q.length;}
+   return out+escT(t.slice(i));
+  };
+  function renderSel(){
+   /* 선택 화면을 매장별로 묶기 — 매장 순서는 STORES 순서, 미지정은 맨 위 */
+   const by=new Map();
+   selSet.forEach(id=>{const k=storeKeyOf(id);if(!by.has(k))by.set(k,[]);by.get(k).push(id);});
+   const keys=[...by.keys()].sort((a,b)=>(a===NO_STORE_KEY?-1:b===NO_STORE_KEY?1:(storeOrder.get(a)??0)-(storeOrder.get(b)??0)));
+   selN.innerHTML=selSet.size?`<b class="num">${fmt(selSet.size)}</b><span class="sr-meta">개</span>`:`<b class="num zero">0</b><span class="sr-meta">개</span>`;
+   if(!selSet.size){selBody.innerHTML=`<div class="sd-empty"><span class="sd-empty-ic">${IC.monitor}</span><b>선택한 화면이 없어요</b></div>`;return;}
+   const prev=selBody.scrollTop;let h='',shown=0;
+   const autoOpen=keys.length<=3; /* 매장이 몇 곳뿐이면 기본으로 펼쳐서 보여준다(직접 접으면 유지) */
+   keys.forEach(k=>{
+    const ids=by.get(k),name=k===NO_STORE_KEY?NO_STORE:storeName(k),total=(k===NO_STORE_KEY?UNASSIGNED:storePanels(k)).length;
+    const sHit=!dq||name.toLowerCase().includes(dq);
+    const list=sHit?ids:ids.filter(id=>PM.get(id).name.toLowerCase().includes(dq));
+    if(!list.length)return;
+    shown++;
+    const exp=!!dq||selOpen.has(k)||(autoOpen&&!selClosed.has(k));
+    h+=`<div class="sd-group ${exp?'open':''}">
+     <div class="sd-store"><button class="scope-chev-btn" data-sdexp="${k}" aria-label="${exp?'접기':'펼치기'}" aria-expanded="${exp}"><span class="scope-chev ${exp?'exp':''}">${IC.chev}</span></button>
+      <b class="sd-store-nm" data-sdexp="${k}">${hl(name,dq)}</b>${cntHtml(ids.length,total)}
+      <button class="icon-btn sd-rm" data-sdrms="${k}" aria-label="${name} 선택 화면 ${fmt(ids.length)}개 모두 해제" title="매장 전체 해제">${IC.xs}</button></div>
+     ${exp?`<div class="sd-panels">${list.map(id=>{const p=PM.get(id);return `<div class="sd-panel"><span class="dot ${p.status==='on'?'on':'off'}"></span><span class="scope-panel-nm">${hl(p.name,dq)}</span><button class="icon-btn sd-rm" data-sdrm="${id}" aria-label="${name} ${p.name} 선택 해제" title="화면 선택 해제">${IC.xs}</button></div>`}).join('')}</div>`:''}
+    </div>`;
+   });
+   selBody.innerHTML=shown?h:`<div class="sd-empty"><b>검색 결과가 없어요</b><span>선택된 화면 안에서만 찾아요.</span></div>`;
+   selBody.scrollTop=prev;
   }
+  selBody.addEventListener('click',e=>{
+   const ex=e.target.closest('[data-sdexp]');if(ex){const k=ex.dataset.sdexp,isOpen=!!ex.closest('.sd-group').querySelector('.sd-panels');
+    if(isOpen){selOpen.delete(k);selClosed.add(k);}else{selOpen.add(k);selClosed.delete(k);}renderSel();return;}
+   const rs=e.target.closest('[data-sdrms]');if(rs){const k=rs.dataset.sdrms,ids=[...selSet].filter(id=>storeKeyOf(id)===k);ids.forEach(id=>selSet.delete(id));sync();
+    toast(`${k===NO_STORE_KEY?NO_STORE:storeName(k)} 화면 ${fmt(ids.length)}개를 해제했어요.`,{action:'실행 취소',onAction:()=>{if(!ov.isConnected)return;ids.forEach(id=>selSet.add(id));sync();}});return;}
+   const r1=e.target.closest('[data-sdrm]');if(r1){selSet.delete(r1.dataset.sdrm);sync();}
+  });
   /* 본문(탐색 영역) 이벤트 위임 */
   scroll.addEventListener('click',e=>{
    const ux=e.target.closest('[data-unitexp]'); if(ux){const k=ux.dataset.unitexp;expUnits.has(k)?expUnits.delete(k):expUnits.add(k);drawBody();return;}
    const rg=e.target.closest('[data-region]'); if(rg){const id=rg.dataset.region;expRegions.has(id)?expRegions.delete(id):expRegions.add(id);drawBody();return;}
-   const un=e.target.closest('[data-unit]'); if(un){toggleIds(panelsOfKey(un.dataset.unit));drawBody();return;}
-   const pn=e.target.closest('[data-panel]'); if(pn){togglePanel(pn.dataset.panel);drawBody();return;}
-   if(e.target.closest('[data-all]')){toggleAll();drawBody();return;}
+   const rm=e.target.closest('[data-rmore]'); if(rm){const id=rm.dataset.rmore;regionMore[id]=(regionMore[id]||REGION_STEP)+REGION_STEP;drawBody();return;}
+   if(e.target.closest('[data-qsel]')){toggleIds(searchUnits.flatMap(u=>u.ids));sync();return;}
+   const pg=e.target.closest('[data-qpg]'); if(pg){qPage+=+pg.dataset.qpg;drawBody();scroll.scrollTop=0;return;}
+   const un=e.target.closest('[data-unit]'); if(un){toggleIds(panelsOfKey(un.dataset.unit));sync();return;}
+   const pn=e.target.closest('[data-panel]'); if(pn){togglePanel(pn.dataset.panel);sync();return;}
+   if(e.target.closest('[data-all]')){toggleAll();sync();return;}
   });
-  drawBody();
+  sync();
  }});
 }
 /* ═══════════ 편성 콘텐츠 선택기 — 우측 Drawer(넓은 작업 공간) + 폴더 트리 탐색 ═══════════

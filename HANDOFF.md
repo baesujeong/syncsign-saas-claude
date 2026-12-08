@@ -140,7 +140,7 @@ Program 편성표     { id, name, broadcast:boolean, scopes:Scope[], blocks:Bloc
 
 - **`SCHED`, `SB`, `wallSchedN`** — **비디오월 편성**이 사용. 편성일정과 무관하지만 같은 파일에 있음 → **수정/삭제 금지**.
 - `IC` / `toast` / `popMenu` / `openModal` / `confirmDialog` — 전 화면 공용 UI 헬퍼.
-- `scopeIds`/`scopeCount`/`scopeLabel`/`scopeKey`/`SCHEDULABLE` — 편성일정 전용이지만 `PANELS/STORES/GROUPS` 데이터에 의존.
+- `scopeIds`/`scopeCount`/`scopeLabel`/`SCHEDULABLE` — 편성일정 전용이지만 `PANELS/STORES/GROUPS` 데이터에 의존.
 - `prototype.html`의 `showPage` 라우팅, `styles.css` — 전 화면 공용.
 - **비디오월(`renderWallsPage`·`openWallWizard` 등)은 본 화면 담당이 아니므로 수정하지 말 것.**
 
@@ -332,3 +332,29 @@ Program 편성표     { id, name, broadcast:boolean, scopes:Scope[], blocks:Bloc
 - 크롭: `.auth-scene`을 이미지 비율(3:4)로 두고 `width:max(100cqw,75cqh)`로 패널을 덮음(= object-fit:cover). 가로 중앙·세로 30% 기준이라 디스플레이가 잘리지 않음. 디스플레이 좌표는 이미지 기준 %(x283·y189·396×223 / 960×1280) — **이미지를 교체하면 좌표도 다시 측정**.
 - 실패 처리: 장면 이미지 `onerror` → 장면 전체 숨김(네이비 배경 + 텍스트만). 모바일(≤1100px)은 패널이 숨겨지고 이미지는 `loading="lazy"`라 받지 않음.
 - TODO(디자인): 장면 이미지 실제 해상도 960×1280 — 확정 시 AI 업스케일(Topaz/Real-ESRGAN 등) 또는 고해상 원본으로 `store-scene@2x.jpg`(1920×2560 이상)만 교체하면 됨(좌표·코드 변경 없음).
+
+## 19. 송출 대상 선택 Modal — 듀얼 리스트 (`app/mod-panels.js` `openScopePicker`)
+
+- **데이터·저장 형식 변경 없음.** 선택은 기존처럼 화면 ID Set(`selSet`)이고, [선택 완료] 시 `selToScopes()`로 `scopes`에 반영된다(서버 payload 동일).
+- 하단의 선택 항목 칩 나열을 제거하고 모달 한 장을 좌·우로 나눔(너비 1080px, 높이 고정, 좌·우 목록만 각각 스크롤):
+  - 좌측 약 62%(`.scope-left`): 기존 선택 목록 — 전체/미지정/지역→매장→화면/그룹, 검색, 매장 단위·개별 선택, Indeterminate, 접기/펼치기, 화면 상태 점.
+  - 우측 약 38%(`.scope-right`, `renderSel`): 선택된 화면 — 제목 줄에 `N개` + 오른쪽 끝 [전체 해제](텍스트 버튼 `#sr-clear`, 0개면 비활성, 실행 취소), 선택 화면만 검색, 매장별 그룹(선택 수, 일부면 `선택/전체`), 접기/펼치기(매장 3곳 이하면 기본 펼침).
+    해제는 매장 그룹 ×(`data-sdrms`: 그 매장 선택 전체, 실행 취소)와 화면 ×(`data-sdrm`: 화면 1개)가 같은 아이콘 버튼(`.sd-rm`)이며 aria-label·title로 범위를 구분.
+  - 하단 고정 액션 바(`#scope-foot`): 선택 개수 · [취소] · [선택 완료].
+- 매장 행: 선택 개수 표시(일부 선택 = `선택 / 전체`). 매장명 뒤 '전체' 접미사·설명 문구 제거.
+- 검색: 지역 구분 없는 매장 평면 목록 30곳씩 페이지. 일괄 선택은 결과 요약 줄 오른쪽 텍스트 버튼 [검색 결과 전체 선택/해제] 하나(페이지 단위 선택은 2026-12 제거). 검색어 없을 때 지역 내 매장은 40곳씩 [더 보기].
+- 텍스트 버튼(`.scope-textbtn`): 배경·테두리 없는 Primary 텍스트 — 보조 일괄 액션(검색 결과 전체 선택, 전체 해제)에만 사용.
+- 좌·우 목록과 개수는 `sync()` 한 곳에서 함께 갱신. 화면 조회는 `PM`(id→화면 Map)으로 대량 선택 시에도 즉시 처리.
+- 삭제된 CSS: `.scope-foot-sel/label/chips/empty/dup/act`, `.scope-chip-wrap`, `.scope-chip*`, `.scope-more`. `.scope-chip-nav`는 편집기 상단 대상 칩에서 계속 사용.
+- 디자인 정리(2026-12): 좌측에 영역 제목 '화면 목록' 추가(우측 '선택된 화면'과 같은 규격), 중복 라벨 '전체 화면' 섹션 제목 제거.
+  행 그리드를 [펼침][체크][상태 점][이름][개수]로 통일하고 계층당 24px 들여쓰기(`.slv1`·`.slv2`), 지역 머리에는 체크 폭 빈 칸(`.scope-ck-sp`)을 둬 이름 시작선을 맞춤.
+  좌·우 개수 표기는 `cntHtml()` 하나로 통일. 스타일은 `styles.css` 맨 아래 '송출 대상 선택 Modal (openScopePicker)' 블록 한 곳에 모으고 흩어져 있던 이전 규칙(미사용 `.scope-row`·`.scope-tabs` 등 포함)은 삭제.
+- 편성표 편집기 상단 송출 대상 요약(`renderProgTargets`): [아이콘] 송출 대상 · `N개 화면`(Primary) · [대상 변경] 한 줄, 높이 52px 고정. 대상 칩 나열·칩별 제외(×)를 없애고 상세 구성 확인·수정은 대상 선택 Modal로 일원화. 대상이 없으면 '선택한 화면 없음' + [화면 선택하기] + 안내 문구.
+  삭제: `wireChipScroller`·`CHEV_L/R`·`scopeKey`, CSS `.sc-tg-scroller/chips/chip*`·`.scope-chip-nav`·`.sc-targets .chip*` 등.
+
+## 20. 편성표 편집기 디자인 정리 (`#screen-schedule`, 2026-12)
+
+- **기능·로직 변경 없음.** 마크업 변경은 2곳뿐: 캘린더 헤더 요일을 `<span class="w">`로 감쌈(`renderProgCal`), 송출 대상 요약에서 안내 문구를 버튼 앞으로 이동(버튼 오른쪽 끝 정렬).
+- 스타일은 `styles.css` 맨 아래 '편성표 편집기 (#screen-schedule) — 디자인 정리' 블록 한 곳. 모든 규칙을 `#screen-schedule` 아래로 한정해 `.seg`·`.day-chip`·`.asset-field` 등 다른 화면(비디오월 위저드 등)과 공유하는 컴포넌트에 영향 없음.
+- 기준값: 가로 여백 24px · 헤더 64px · 송출 대상 52px · 캘린더 툴바 컨트롤 32px · 패널 입력 36px · 페이지 액션 버튼 40px · 패널 필드 간격 24px · 라벨→입력 8px.
+- 송출 대상 상세 Drawer(`openTargetDrawer`, 목록의 송출 대상 셀): 조회 전용. 편성표명 / 검색(화면명·매장명, 일치 글자 강조) / `화면 N` / 매장별 그룹(매장 1곳이어도 그룹, 접기·펼치기, 3곳 이하면 기본 펼침) / [송출 화면 변경](Primary 44px, 송출 대상 선택 Modal 열기). 매장 범위 칩과 화면 행의 매장명 반복은 제거. 선택 Modal 우측 목록과 같은 `.sd-*` 컴포넌트 사용(해제 ×는 없음).

@@ -1962,9 +1962,6 @@ table.grid tr.checked td{background:var(--blue-50)}
 .sc-top h1{margin:0;font-size:17px;font-weight:800}
 .sc-top .actions{margin-left:auto;display:flex;gap:8px;align-items:center}
 .sc-targets{display:flex;align-items:center;gap:8px;padding:12px 24px;background:var(--surface);border-bottom:1px solid var(--border);flex:none;flex-wrap:wrap}
-.sc-targets .lbl{font-size:13px;font-weight:700;color:var(--text-2)}
-.sc-targets .chip{height:28px;font-size:13px}
-.sc-targets .chip .x{display:inline-flex;color:var(--text-3)}
 .sc-body{flex:1;display:flex;min-height:0}
 .cal-wrap{flex:1;display:flex;flex-direction:column;min-width:0;padding:16px 24px 20px}
 .cal-toolbar{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex:none}
@@ -2375,30 +2372,7 @@ table.grid tr.checked td{background:var(--blue-50)}
 
 /* ═══ 편성일정 다중 대상 개편 ═══ */
 /* 상단 적용 대상 요약 */
-.sc-targets .sc-hint{font-size:13px;color:var(--text-3)}
-.sc-targets .chip-add{color:var(--blue);border:1px dashed var(--blue-200);background:var(--blue-50);font-weight:600;gap:5px}
-.sc-targets .chip-add:hover{background:var(--blue-100)}
-.sc-targets .chip-add svg{width:13px;height:13px}
-.sc-targets .chip-range{background:var(--blue-50);color:var(--blue);border:1px solid var(--blue-100);gap:6px}
-.sc-targets .chip-range svg{width:13px;height:13px;color:var(--blue)}
-.sc-targets .chip-range .num{color:var(--blue);font-weight:700}
-.sc-targets .chip .x{margin-left:2px}
 /* 적용 대상 추가 모달 */
-.scope-tabs{display:flex;gap:4px;background:var(--sunken);border-radius:var(--r-md);padding:4px}
-.scope-tab{flex:1;height:32px;border-radius:var(--r-sm);font-size:13px;font-weight:600;color:var(--text-2)}
-.scope-tab:hover{color:var(--text)}
-.scope-tab.on{background:var(--surface);color:var(--blue);box-shadow:var(--sh-sm)}
-.scope-list{margin-top:8px;max-height:340px;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
-.scope-row{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:var(--r-md)}
-.scope-row:hover{background:var(--sunken)}
-.scope-row.added{background:var(--blue-50)}
-.scope-row .tx{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.35}
-.scope-row .tx b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.scope-row .tx span{font-size:13px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.scope-row .cnt-badge{font-size:13px;font-weight:600;color:var(--text-2);background:var(--sunken);padding:2px 8px;border-radius:99px;flex:none}
-.scope-row.added .cnt-badge{background:var(--blue-100);color:var(--blue)}
-.scope-row .btn-sm{flex:none;min-width:58px}
-.scope-empty{padding:26px;text-align:center;font-size:13px;color:var(--text-3)}
 /* 다중 대상 캘린더 — 신규 등록 중심 */
 .sc-multi{min-height:440px;display:flex;align-items:center;justify-content:center;padding:40px 24px}
 .sc-multi-card{max-width:480px;text-align:center;display:flex;flex-direction:column;align-items:center}
@@ -2582,26 +2556,16 @@ table.grid tr.checked td{background:var(--blue-50)}
 .tgt-drawer .drawer-body{padding-top:6px}
 .tgt-count{font-size:14px;font-weight:500;color:var(--text-2)}
 .tgt-count b{color:var(--text);font-size:15px;font-weight:800;margin-left:4px}
-.tgt-scope-chips{display:flex;flex-wrap:wrap;gap:8px}
 .tgt-search{margin-top:6px}
-.tgt-scope-chips .chip{height:28px;font-size:13px;cursor:default;background:var(--blue-50);border-color:var(--blue-100);color:var(--blue);gap:5px;font-weight:600}
-.tgt-scope-chips .chip>svg:first-child{flex:none;width:13px;height:13px;color:var(--blue)}
-.tgt-scope-more{height:28px;font-size:13px;font-weight:600;cursor:default;background:var(--sunken);border-color:var(--border-2);color:var(--text-2)}
-.tgt-scope-none{font-size:13px;font-weight:600;color:var(--amber)}
 .tgt-search{width:100%}
 .tgt-search .input{padding-left:36px;width:100%}
 .tgt-list{display:flex;flex-direction:column}
 .tgt-row{display:flex;align-items:center;gap:10px;padding:11px 2px;border-bottom:1px solid var(--border)}
 .tgt-row:last-child{border-bottom:0}
-.tgt-nm{flex:1;min-width:0;font-size:13.5px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tgt-store{font-size:13px;color:var(--text-3);flex:none}
-.tgt-more{font-size:13px;color:var(--text-3);padding:14px 2px 4px;text-align:center;word-break:keep-all}
 /* 송출 대상 Drawer 로딩 스켈레톤 — 적용 화면 데이터 조회(1~2초)를 미니멀 시머(.skel 재사용)로 표현 */
 .tgt-skel-dot{width:8px;height:8px;border-radius:50%;flex:none}
 .tgt-skel-nm{flex:1;height:12px}
-.tgt-skel-store{width:56px;height:11px;flex:none}
 .tgt-skel-count{display:inline-block;width:104px;height:15px;vertical-align:middle}
-.tgt-skel-chip{height:28px;border-radius:99px}
 .prog-bulk-n{font-size:13px;color:var(--text-2)}
 .prog-bulk-n b{color:var(--blue);font-weight:800}
 .prog-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
@@ -2625,19 +2589,6 @@ table.grid tr.checked td{background:var(--blue-50)}
 .sc-targets .sc-tg-label{font-size:13px;font-weight:700;color:var(--text-2);white-space:nowrap;flex:none}
 .sc-targets .sc-tg-label .num{color:var(--blue)}
 .sc-tg-pick{white-space:nowrap;flex:none}
-/* 송출 대상 칩 — 가로 스크롤 + ‹/› 네비, 모달과 통일된 칩 스타일(범위엔 폴더 아이콘) */
-.sc-tg-scroller{flex:1;min-width:0;display:flex;align-items:center;gap:6px;position:relative}
-.sc-tg-scroller.scrollable .scope-chip-nav{display:inline-flex}
-.sc-tg-scroller .scope-chip-nav{width:24px;height:24px}
-.sc-tg-chips{display:flex;align-items:center;gap:8px;flex:1;min-width:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none}
-.sc-tg-chips::-webkit-scrollbar{display:none}
-.sc-tg-chips.mask-l{-webkit-mask-image:linear-gradient(90deg,transparent,#000 24px);mask-image:linear-gradient(90deg,transparent,#000 24px)}
-.sc-tg-chips.mask-r{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent)}
-.sc-tg-chips.mask-both{-webkit-mask-image:linear-gradient(90deg,transparent,#000 24px,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,transparent,#000 24px,#000 calc(100% - 24px),transparent)}
-.sc-targets .sc-tg-chip{flex:none;height:28px;max-width:220px;font-size:13px;cursor:default;background:var(--blue-50);border-color:var(--blue-100);color:var(--blue);gap:5px}
-.sc-tg-chip>svg:first-child{flex:none;width:13px;height:13px;color:var(--blue)}
-.sc-tg-chip-tx{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;color:var(--blue);font-weight:600}
-.sc-tg-chip .x{display:inline-flex;color:var(--text-3);cursor:pointer;flex:none;margin-left:1px}
 .sc-tg-hint{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--text-3);margin-left:auto;word-break:keep-all}
 .sc-tg-hint svg{flex:none;color:var(--text-3)}
 .sc-tg-hint b{color:var(--text-2);font-weight:700}
@@ -2649,79 +2600,9 @@ table.grid tr.checked td{background:var(--blue-50)}
 .bs-empty b{font-size:14px;font-weight:700;color:var(--text-2)}
 .bs-empty span{font-size:13px;line-height:1.6}
 .bs-note{font-size:13px;color:var(--amber);margin:8px 0 0}
-/* ═══════ 송출 대상 선택 — 대형 Modal ═══════ */
-/* 폭은 openScopePicker의 openModal(width:'720px') 인라인이 단일 소스 — 여기선 높이/패딩만 */
-.modal.scope-modal{height:min(880px,90vh);max-height:90vh;padding:0}
-.scope-searchbar{flex:none;padding:2px 24px 14px;border-bottom:1px solid var(--border)}
-.scope-searchbar .search-wrap{width:100%}
-.scope-searchbar .search-wrap .input{padding-left:38px;height:40px;font-size:13.5px}
-.scope-scroll{flex:1;min-height:0;overflow-y:auto;padding:6px 20px 16px}
-.scope-sec{padding:12px 0}
-.scope-sec+.scope-sec{border-top:1px solid var(--border)}
-.scope-sec-h{font-size:13px;font-weight:800;color:var(--text-3);letter-spacing:.02em;padding:2px 6px 8px}
-.scope-item{display:flex;align-items:center;gap:12px;padding:9px 10px;border-radius:var(--r-md);cursor:pointer;transition:background .1s}
-.scope-item:hover{background:var(--sunken)}
-.scope-item.sel{background:var(--blue-50)}
-.scope-item-tx{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.35}
-.scope-item-tx b{font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.scope-item-tx span{font-size:13px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.scope-cnt{font-size:13px;font-weight:600;color:var(--text-2);flex:none}
-.scope-item.sel .scope-cnt{color:var(--blue)}
-.ck-hit{display:inline-flex;flex:none}
+/* 체크박스 부분 선택(Indeterminate) — 송출 대상 선택 공용 */
 .checkbox.ind{background:var(--blue);border-color:var(--blue);position:relative}
 .checkbox.ind::after{content:"";position:absolute;width:9px;height:2px;border-radius:1px;background:#fff}
-.scope-region-h{display:flex;align-items:center;gap:8px;width:100%;padding:9px 10px;border-radius:var(--r-md);cursor:pointer;text-align:left}
-.scope-region-h:hover{background:var(--sunken)}
-.scope-region-h b{font-size:13.5px;font-weight:700}
-.scope-region-meta{margin-left:auto;font-size:13px;color:var(--text-3)}
-.scope-region-body{margin:2px 0 6px 14px;padding-left:12px;border-left:2px solid var(--border)}
-.scope-chev{display:inline-flex;color:var(--text-3);transition:transform .15s;flex:none}
-.scope-chev.exp{transform:rotate(90deg)}
-.scope-chev-btn{width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;flex:none;color:var(--text-3);border-radius:5px}
-.scope-chev-btn:hover{background:var(--border)}
-.scope-store-row{padding-left:6px}
-.scope-panels{display:flex;flex-direction:column;gap:1px;padding:2px 0 6px 42px}
-.scope-panel{display:flex;align-items:center;gap:9px;padding:6px 10px;border-radius:var(--r-md);cursor:pointer;font-size:13px}
-.scope-panel:hover{background:var(--sunken)}
-.scope-panel.sel{background:var(--blue-50)}
-.scope-panel-nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.scope-panel-store{font-size:13px;color:var(--text-3);flex:none}
-.scope-panel-lg{padding:8px 10px}
-.scope-sec .scope-panel-lg+.scope-panel-lg{border-top:1px solid var(--border)}
-.scope-dim{opacity:.4;pointer-events:none}
-.scope-more{font-size:13px;color:var(--text-3);padding:7px 10px}
-.scope-hint-box{display:flex;align-items:center;gap:9px;padding:16px;background:var(--sunken);border-radius:var(--r-md);font-size:13px;color:var(--text-3)}
-.scope-hint-box svg{color:var(--text-3);flex:none}
-.scope-empty{font-size:13px;color:var(--text-3);padding:18px 10px;text-align:center}
-/* Footer 2단: ① 선택 대상(가로 스크롤 칩) ② 총 화면 수 + 취소/선택 완료 */
-.scope-foot{flex:none;border-top:1px solid var(--border);background:var(--surface);display:flex;flex-direction:column}
-.scope-foot-sel{display:flex;align-items:center;gap:12px;padding:11px 20px 10px;min-width:0}
-.scope-foot-label{flex:none;font-size:13px;font-weight:700;color:var(--text-2)}
-.scope-chip-wrap{flex:1;min-width:0;display:flex;align-items:center;gap:6px;position:relative}
-.scope-chip-nav{display:none;flex:none;width:26px;height:26px;align-items:center;justify-content:center;border:1px solid var(--border-2);border-radius:6px;background:var(--surface);color:var(--text-2);cursor:pointer;transition:background .12s,border-color .12s,color .12s,opacity .12s}
-.scope-chip-wrap.scrollable .scope-chip-nav{display:inline-flex}
-.scope-chip-nav:hover:not(:disabled){background:var(--sunken);border-color:var(--blue-200);color:var(--blue)}
-.scope-chip-nav:disabled{opacity:.32;cursor:default}
-.scope-foot-chips{flex:1;min-width:0;display:flex;align-items:center;gap:8px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none}
-.scope-foot-chips::-webkit-scrollbar{display:none}
-.scope-foot-chips.mask-l{-webkit-mask-image:linear-gradient(90deg,transparent,#000 24px);mask-image:linear-gradient(90deg,transparent,#000 24px)}
-.scope-foot-chips.mask-r{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent)}
-.scope-foot-chips.mask-both{-webkit-mask-image:linear-gradient(90deg,transparent,#000 24px,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,transparent,#000 24px,#000 calc(100% - 24px),transparent)}
-.scope-chip{flex:none;height:30px;max-width:230px;cursor:default}
-.scope-chip>svg:first-child{flex:none}
-.scope-chip-tx{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.scope-chip .x{display:inline-flex;color:var(--text-3);cursor:pointer;flex:none;margin-left:1px}
-.scope-chip.chip-range{background:var(--blue-50);color:var(--blue);border-color:var(--blue-100);gap:5px}
-.scope-chip.chip-range>svg:first-child{color:var(--blue);width:13px;height:13px}
-.scope-chip.chip-range .scope-chip-tx{color:var(--blue)}
-.scope-foot-empty{font-size:13px;color:var(--text-3)}
-.scope-foot-act{display:flex;align-items:center;gap:10px;padding:10px 20px 12px;border-top:1px solid var(--border)}
-.scope-foot-act .grow{flex:1}
-.scope-foot-total{font-size:13px;color:var(--text-2);white-space:nowrap;margin-right:6px}
-.scope-foot-total b{color:var(--text);font-size:16px;font-weight:800;margin:0 3px}
-.scope-foot-dup{font-size:13px;color:var(--text-3);display:inline-flex;align-items:center;gap:4px;font-weight:500;word-break:keep-all}
-.scope-foot-dup svg{width:12px;height:12px;flex:none}
-.scope-foot-act .btn{min-width:92px}
 
 /* 매장 상세 Drawer — 탭이 .drawer-body 안에 있는 레이아웃(전체폭 탭 drawer용 전역 .dtabs/.drawer-body
    오버라이드가 헤더 세로 여백을 키우던 것을 기존 시안 간격으로 원복). 스코프 클래스라 다른 drawer 영향 없음 */
@@ -2895,3 +2776,221 @@ table.grid tr.checked td{background:var(--blue-50)}
 :is(.prod-toolbar,.toolbar):has(> .view-toggle) > .spacer{flex:1 1 0;min-width:0}
 /* 좁은 화면: '전체 선택' 글자를 숨기고 체크박스만 남김(체크박스 aria-label로 의미 유지) */
 @media (max-width:1180px){:is(.prod-toolbar,.toolbar):has(> .view-toggle) > .sel-all{font-size:0;gap:0}}
+
+/* ═══════════ 송출 대상 선택 Modal (openScopePicker) — 듀얼 리스트 ═══════════
+   타이포 위계  ① 모달 제목 18/700  ② 영역 제목 15/700  ③ 그룹: 전체·지역 14/600 · 매장·그룹·미지정 14/500
+               ④ 화면명 13/400  ⑤ 메타(개수·보조 설명·검색 결과 요약) 13/400 text-3
+   간격 규칙    좌·우 공통 가로 패딩 20px(목록은 컨테이너 12 + 행 8) · 영역 머리 52px · 검색 아래 12px
+               그룹 행 40px · 화면 행 34px · 행 사이 간격 0 · 계층 들여쓰기 24px(.slv1 · .slv2)
+   행 그리드    [펼침 24] 8 [체크 18] 12 [상태 점 8] 8 [이름] … [개수] — 펼침이 없는 행은 같은 폭의 빈 칸 */
+.modal.scope-modal{height:min(880px,90vh);max-height:90vh;padding:0}
+.scope-modal .modal-head{padding:20px 24px 16px}
+.scope-modal .modal-head .sub{margin-top:4px;font-size:13px;color:var(--text-3)}
+/* 좌(탐색·선택) · 우(선택 결과) — 같은 높이, 목록만 각각 스크롤 */
+.scope-dual{flex:1;min-height:0;display:flex;border-top:1px solid var(--border)}
+.scope-left{flex:0 0 62%;min-width:0;display:flex;flex-direction:column;border-right:1px solid var(--border)}
+.scope-right{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--sunken)}
+.sl-head,.sr-head{flex:none;height:52px;display:flex;align-items:center;gap:8px;padding:0 20px}
+.sl-head>b,.sr-head>b{font-size:15px;font-weight:700;color:var(--text)}
+.sr-n{display:inline-flex;align-items:baseline;gap:2px}
+.sr-n b{font-size:15px;font-weight:700;color:var(--blue)}
+.sr-n b.zero{color:var(--text-3)}
+.sr-meta{font-size:13px;color:var(--text-3)}
+/* 텍스트 버튼 — 보조 액션(검색 결과 전체 선택 · 전체 해제). 배경·테두리 없음, Primary 텍스트 */
+.scope-textbtn{flex:none;height:28px;padding:0 4px;background:none;border:0;border-radius:var(--r-sm);font-size:13px;font-weight:500;color:var(--blue);cursor:pointer;white-space:nowrap}
+.scope-textbtn:hover:not(:disabled){color:var(--blue-hover);text-decoration:underline;text-underline-offset:3px}
+.scope-textbtn:disabled{color:var(--text-3);opacity:.6;cursor:default}
+.sr-clear{margin-left:auto}
+.scope-searchbar,.sr-search{flex:none;padding:0 20px 12px;border-bottom:1px solid var(--border)}
+.scope-searchbar .search-wrap,.sr-search .search-wrap{width:100%}
+.scope-searchbar .input,.sr-search .input{height:36px;padding-left:36px;font-size:13px;background:var(--surface)}
+.scope-scroll,.sr-body{flex:1;min-height:0;overflow-y:auto;padding:8px 12px 16px}
+
+/* 행 공통 */
+.scope-item,.scope-region-h,.scope-panel,.sd-store,.sd-panel{display:flex;align-items:center;gap:8px;width:100%;padding:0 8px;border-radius:var(--r-sm);text-align:left}
+.scope-item,.scope-region-h,.sd-store{min-height:40px}
+.scope-item{padding-top:6px;padding-bottom:6px} /* 보조 설명이 있는 2줄 행도 위아래 여백 유지 */
+.scope-panel,.sd-panel{min-height:34px}
+.scope-item,.scope-region-h,.scope-panel{cursor:pointer}
+.scope-item:hover,.scope-region-h:hover,.scope-panel:hover,.sd-store:hover,.sd-panel:hover{background:rgba(16,24,40,.04)}
+.slv1{padding-left:32px}
+.slv2{padding-left:56px}
+/* 선택 배경은 아주 옅게 — 체크박스가 주 신호 */
+.scope-item.sel,.scope-panel.sel{background:#F8FAFF}
+.scope-item.sel:hover,.scope-panel.sel:hover{background:#F0F4FE}
+.scope-chev-btn{width:24px;height:24px;flex:none;display:inline-flex;align-items:center;justify-content:center;border-radius:5px;color:var(--text-3)}
+button.scope-chev-btn:hover{background:var(--border);color:var(--text-2)}
+.scope-chev{display:inline-flex;transition:transform .15s}
+.scope-chev.exp{transform:rotate(90deg)}
+.scope-chev-sp{width:24px;flex:none}
+.scope-ck-sp{width:18px;flex:none}
+/* 체크박스 → 다음 요소 12px(행 gap 8 + 4). 체크박스 없는 지역 행의 빈 칸도 같게 둬 이름 시작선 유지 */
+.scope-item .ck-hit,.scope-all>.checkbox,.scope-panel>.checkbox,.scope-ck-sp{margin-right:4px}
+.ck-hit{display:inline-flex;flex:none}
+/* 텍스트 위계 */
+.scope-item-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;line-height:1.35}
+.scope-item-tx b,.scope-region-h>b,.sd-store-nm{font-size:14px;font-weight:500;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scope-all .scope-item-tx b,.scope-region-h>b{font-weight:600}
+.scope-region-h>b{flex:1;min-width:0}
+.scope-item-tx span{font-size:13px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scope-panel-nm{flex:1;min-width:0;font-size:13px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scope-region-meta,.scope-cnt{flex:none;font-size:13px;color:var(--text-3);font-variant-numeric:tabular-nums}
+.scope-cnt{min-width:44px;text-align:right}
+.scope-cnt b{font-weight:600;color:var(--text)}
+.scope-cnt.full{color:var(--text-2)}
+/* 구역: 전체 화면 / 매장 / 그룹 — 구분선 1개 + 작은 라벨 */
+.scope-sec{padding:2px 0}
+.scope-sec+.scope-sec{margin-top:8px;padding-top:8px;border-top:1px solid var(--border)}
+.scope-sec-h{padding:8px 8px 4px;font-size:13px;font-weight:600;color:var(--text-3)}
+.scope-more-btn{display:block;margin-left:24px;height:34px;padding:0 8px;font-size:13px;font-weight:500;color:var(--blue);border-radius:var(--r-sm)}
+.scope-more-btn span{color:var(--text-3)}
+.scope-more-btn:hover{background:rgba(16,24,40,.04)}
+.scope-empty{padding:40px 16px;text-align:center;font-size:13px;color:var(--text-3)}
+/* 검색 결과 요약 + '이 페이지' / '검색 결과 전체' 선택 */
+.scope-qbar{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 4px 4px 8px}
+.scope-qbar-tx{flex:1;font-size:13px;color:var(--text-3)}
+.scope-qbar-tx b{font-weight:600;color:var(--text-2)}
+.scope-pager{display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 0 4px;font-size:13px;color:var(--text-3)}
+.scope-pager [data-qpg="-1"] svg{transform:rotate(180deg)}
+
+/* 우측: 선택된 화면 — 매장 그룹은 구분선 없이 여백으로 나누고, 펼친 그룹만 아래 여백 */
+.sd-group.open{margin-bottom:6px}
+.sd-store-nm{flex:1;min-width:0;cursor:pointer}
+.sd-store,.sd-panel{padding-right:4px} /* 매장 X · 화면 X 를 같은 세로선에 */
+/* 검색어 강조 — 일치한 글자만 연한 블루 배경(행 선택 배경 #F8FAFF 보다 진해 구분됨). 글자색은 그대로, Medium */
+.sd-hl{background:var(--blue-100);color:inherit;font-weight:500;border-radius:3px;padding:0 1px}
+.sd-panel{padding-left:40px}
+/* 해제 X — 매장 그룹(그 매장 선택 전체)·개별 화면 공용 아이콘 버튼. 평소엔 흐리게, 행에 올리면 선명 */
+.sd-rm{width:28px;height:28px;color:var(--text-3);opacity:.45}
+.sd-store:hover>.sd-rm,.sd-panel:hover .sd-rm,.sd-rm:focus-visible{opacity:1}
+.sd-rm:hover{background:var(--red-bg);color:var(--red)}
+.sd-empty{display:flex;flex-direction:column;align-items:center;gap:6px;padding:72px 16px;text-align:center;font-size:13px;color:var(--text-3);line-height:1.5}
+.sd-empty b{margin-top:6px;font-size:14px;font-weight:600;color:var(--text-2)}
+.sd-empty-ic{width:40px;height:40px;border-radius:50%;background:var(--surface);border:1px solid var(--border);display:flex;align-items:center;justify-content:center}
+.sd-empty-ic svg{width:18px;height:18px}
+
+/* 하단 고정 액션 바 — [전체 해제] … [선택 개수] [취소] [선택 완료] */
+.scope-foot{flex:none;display:flex;align-items:center;gap:8px;padding:14px 24px;border-top:1px solid var(--border);background:var(--surface)}
+.scope-foot .grow{flex:1}
+.scope-foot-total{margin-right:8px;font-size:13px;color:var(--text-3);white-space:nowrap}
+.scope-foot-total b{font-size:14px;font-weight:600;color:var(--text-2);margin-right:1px}
+.scope-foot .btn{min-width:88px}
+
+/* 편성표 편집기 상단 송출 대상 요약 — 한 줄 고정(높이 52px), 화면 수만 Primary로 강조 */
+.sc-targets{height:52px;flex-wrap:nowrap;padding-top:0;padding-bottom:0}
+.sc-tg-ic{display:inline-flex;flex:none;color:var(--text-3)}
+.sc-tg-ic svg{width:16px;height:16px}
+.sc-targets .sc-tg-label{font-weight:600}
+.sc-tg-count{flex:none;margin-right:4px;font-size:13px;color:var(--text-2);white-space:nowrap}
+.sc-tg-count b{font-size:15px;font-weight:700;color:var(--blue);margin-right:1px}
+.sc-tg-count.none{color:var(--text-3)}
+
+/* ═══════════ 편성표 편집기 (#screen-schedule) — 디자인 정리 ═══════════
+   영역      ① 글로벌 헤더(64px) ② 송출 대상 요약(52px) ③ 캘린더(작업 영역, 회색 바탕 위 카드) ④ 일정 설정 패널(340px, 흰 바탕)
+   가로 여백  모든 영역 24px
+   타이포    편성표명 17/700 · 패널 제목 16/700 · 날짜 범위 16/700 · 그룹 라벨 13/600 text-2 · 본문 14 · 보조 13 text-3
+   컨트롤 높이 페이지 액션 40 · 캘린더 툴바 32 · 패널 입력 36
+   간격      패널 필드 사이 24 · 라벨→입력 8 · 버튼 사이 8
+   공용 컴포넌트(.seg·.day-chip·.asset-field 등)는 비디오월 등 다른 화면과 공유하므로 이 화면 안에서만 덮어쓴다. */
+
+/* ① 글로벌 헤더: [← 편성일정] | 편성표명 ……… 안내 · [송출하기] [저장] */
+#screen-schedule .sc-top{height:64px;padding:0 24px;gap:12px}
+#screen-schedule .sc-top .back{font-size:14px;font-weight:600;color:var(--text-2);padding:6px 8px;margin-left:-8px;gap:6px}
+#screen-schedule .sc-top .back:hover{color:var(--text)}
+#screen-schedule .sc-top .back svg{width:16px;height:16px}
+#screen-schedule .sc-top .name-input{width:320px;height:40px;font-size:17px;font-weight:700;padding:0 10px;margin-left:-4px}
+#screen-schedule .sc-top-help{flex:0 1 auto;min-width:0;max-width:none;margin-left:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.4;text-align:right}
+#screen-schedule .sc-top .actions{margin-left:16px;gap:8px}
+
+/* ② 송출 대상 요약: 아이콘 · 라벨 · 화면 수 ……… [대상 변경] */
+#screen-schedule .sc-targets{gap:8px;padding:0 24px}
+#screen-schedule .sc-targets .sc-tg-label{font-size:14px;font-weight:600;color:var(--text)}
+#screen-schedule .sc-tg-count{font-size:14px;margin-left:4px}
+#screen-schedule .sc-tg-hint{margin-left:auto}
+#screen-schedule .sc-tg-pick{margin-left:auto}
+#screen-schedule .sc-tg-hint+.sc-tg-pick{margin-left:12px}
+
+/* ③ 캘린더 */
+#screen-schedule .cal-wrap{padding:16px 24px 24px}
+#screen-schedule .cal-toolbar{gap:8px;margin-bottom:12px;min-height:32px}
+#screen-schedule .cal-toolbar #cal-today{margin-right:4px}
+#screen-schedule .cal-toolbar .range{font-size:16px;font-weight:700;margin-left:8px;color:var(--text)}
+#screen-schedule .cal-hint{margin-right:8px;white-space:nowrap}
+#screen-schedule #cal-mode{padding:2px;border-radius:var(--r-sm)}
+#screen-schedule #cal-mode button{height:26px;padding:0 14px;border-radius:5px}
+/* 요일(보조) · 날짜(핵심) · 오늘(Primary 원) */
+#screen-schedule .cal-head .cell{padding:8px 8px 10px;display:flex;flex-direction:column;align-items:center;gap:4px;font-weight:500;color:var(--text-3)}
+#screen-schedule .cal-head .cell .w{font-size:13px;font-weight:500;line-height:1}
+#screen-schedule .cal-head .cell .d{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:28px;padding:0 4px;border-radius:14px;font-size:16px;font-weight:600;color:var(--text);line-height:1}
+#screen-schedule .cal-head .cell.today .w{color:var(--blue)}
+#screen-schedule .cal-head .cell.today .d{background:var(--blue);color:#fff}
+/* 시간축: 라벨 13 · text-3 · 오른쪽 정렬. 축과 일정 영역 경계는 진한 선 1줄, 칸 구분선은 옅게 */
+#screen-schedule .cal-grid .hour{padding:4px 8px 0 0;font-size:13px;font-weight:400;color:var(--text-3);border-bottom-color:transparent}
+#screen-schedule .cal-col{border-left-color:var(--border)}
+#screen-schedule .cal-col:nth-child(2){border-left-color:var(--border-2)}
+#screen-schedule .cal-head .cell:nth-child(2){border-left-color:var(--border-2)}
+#screen-schedule .cal-col .slot{border-bottom-color:#EEF0F4}
+#screen-schedule .cal-col .slot:hover{background:var(--sunken)}
+/* 일정 블록: 이름(600) · 시간(400, 보조) · 얇은 테두리 · 그림자 없음. 선택은 Primary 2px 테두리만 */
+#screen-schedule .cal-block{left:4px;right:4px;border-radius:var(--r-sm);padding:6px 8px;font-size:13px;font-weight:600;line-height:1.35;color:#353D4A;border:1px solid rgba(53,61,74,.08);box-shadow:none;outline-offset:-2px}
+#screen-schedule .cal-block .t{margin-top:2px;font-weight:400;opacity:.72}
+#screen-schedule .cal-block:hover{filter:none;border-color:rgba(53,61,74,.2)}
+#screen-schedule .cal-block.sel{outline:2px solid var(--blue);outline-offset:-2px;box-shadow:none;border-color:transparent}
+/* 월 보기 */
+#screen-schedule .cal-month .cm-d{font-weight:600}
+#screen-schedule .cm-cell:hover{background:var(--sunken)}
+
+/* ④ 일정 설정 패널 */
+#screen-schedule .sc-side-head{padding:20px 24px 12px;align-items:center}
+#screen-schedule .sc-side-head h2{font-size:16px;font-weight:700}
+#screen-schedule .sc-del{font-weight:500;gap:4px}
+#screen-schedule .sc-del svg{width:14px;height:14px}
+#screen-schedule .sc-side-body{padding:8px 24px 24px;gap:24px}
+#screen-schedule .sc-side-body .f-row>label{margin-bottom:8px;font-size:13px;font-weight:600;color:var(--text-2)}
+#screen-schedule .sc-side-body .f-row>label .req{margin-left:2px}
+/* 입력 컨트롤 높이 36 · Radius r-md 통일 */
+#screen-schedule .sc-side-body .seg{padding:3px;border-radius:var(--r-md)}
+#screen-schedule .sc-side-body .seg button{height:28px;border-radius:6px}
+#screen-schedule .sc-side-body .drp-field,
+#screen-schedule .sc-side-body .tc-inp{height:36px;font-size:14px;border-radius:var(--r-md)}
+#screen-schedule .sc-side-body .f-row>label[style]{margin-top:10px!important;font-weight:400;font-size:13px;color:var(--text-2)}
+#screen-schedule .sc-side-body .time-row{gap:8px}
+#screen-schedule .sc-side-body .time-dash{flex:none;width:8px;text-align:center}
+/* 콘텐츠 카드 */
+#screen-schedule .sc-side-body .asset-field{min-height:56px;padding:10px 12px;border-radius:var(--r-md);border-color:var(--border-2)}
+#screen-schedule .sc-side-body .asset-field .cthumb{width:48px;height:30px;border-radius:4px;font-size:14px}
+#screen-schedule .sc-side-body .asset-tx b{font-size:14px;font-weight:600}
+#screen-schedule .sc-side-body .asset-chg{font-weight:600}
+#screen-schedule .sc-side-body .asset-field.empty{min-height:96px;padding:20px;gap:6px}
+#screen-schedule .sc-side-body .asset-empty-tx{font-size:14px}
+/* 반복 요일: 7칸 균등 · 선택은 연한 Primary(채움 없이) */
+#screen-schedule .sc-side-body .day-chips{gap:6px}
+#screen-schedule .sc-side-body .day-chip{flex:1;width:auto;height:36px;border-radius:var(--r-md);border:1px solid var(--border-2);background:var(--surface);font-size:13px;font-weight:500;color:var(--text-2)}
+#screen-schedule .sc-side-body .day-chip:hover{border-color:var(--blue-200);color:var(--blue)}
+#screen-schedule .sc-side-body .day-chip.on{background:var(--blue-50);border-color:var(--blue);color:var(--blue);font-weight:600}
+/* 색상: 입력과 같은 높이 · 선택은 안쪽 2px Primary 테두리 + 체크 */
+#screen-schedule .sc-side-body .color-picker{gap:8px}
+#screen-schedule .sc-side-body .color-sw{height:36px;border-radius:var(--r-md);border:1px solid rgba(0,0,0,.06);box-shadow:none}
+#screen-schedule .sc-side-body .color-sw.on{border-color:transparent;box-shadow:inset 0 0 0 2px var(--blue)}
+#screen-schedule .sc-side-body .color-sw svg{width:14px;height:14px}
+/* 하단 고정 액션 */
+#screen-schedule .sc-side-foot{padding:16px 24px;gap:8px;background:var(--surface)}
+#screen-schedule .sc-side-foot .btn{height:40px}
+
+/* 송출 대상 상세 Drawer(조회 전용) — 제목 / 검색 40 / 화면 N / 매장 그룹 46 · 화면 행 36 / Primary 44 */
+.tgt-drawer .drawer-head{padding:20px 20px 16px}
+.tgt-drawer .drawer-head h2{font-size:17px;font-weight:700}
+.tgt-top{padding:0 20px;gap:20px;border-bottom:0}
+.tgt-search{margin-top:0}
+.tgt-search .input{height:40px;padding-left:38px;font-size:14px;border-radius:var(--r-md)}
+.tgt-count{font-size:14px;font-weight:400;color:var(--text-3)}
+.tgt-count b{font-size:14px;font-weight:700;color:var(--text);margin-left:4px}
+.tgt-drawer .drawer-body{padding:8px 12px 20px}
+.tgt-drawer .sd-store{min-height:46px}
+.tgt-drawer .sd-store-nm{font-size:15px;font-weight:500}
+.tgt-drawer .sd-store .scope-cnt{font-size:15px;color:var(--text-2)}
+.tgt-drawer .scope-chev-btn{color:var(--text-2)}
+.tgt-drawer .sd-panel{min-height:36px}
+.tgt-drawer .sd-panel .scope-panel-nm{font-size:14px}
+.tgt-drawer .drawer-foot{padding:16px 20px}
+.tgt-drawer .drawer-foot .btn{height:44px;font-size:15px;font-weight:600;border-radius:var(--r-md)}
