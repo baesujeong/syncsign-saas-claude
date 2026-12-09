@@ -1350,8 +1350,49 @@ function openWallDrawer(w){
  const areaOpen=new Set();
  const areas=wallTiles(w).map(t=>({t,no:wallAreaNo(w,t)})).sort((a,b)=>a.no-b.no);
  if(areas[0])areaOpen.add(areas[0].no);
- const scrRow=p=>{const on=!!p.stb&&p.status==='on',st=storeName(p.store);
-  return `<li class="wd-scr"><span class="dot ${on?'on':'off'}" role="img" aria-label="${on?'온라인':'오프라인'}" title="${on?'온라인':'오프라인'}"></span><span class="nm" title="${esc(p.name)}">${esc(p.name)}</span><span class="st" title="${esc(st)}">${esc(st)}</span></li>`;};
+ /* 화면 행: 기본은 Dot · 화면명 · 매장명. hover/키보드 focus 시 매장명 자리에 「이동」·「삭제」(영역 연결만 해제), 터치(hover 불가) 환경은 ⋯ 메뉴로 같은 액션 */
+ const scrRow=p=>{const on=!!p.stb&&p.status==='on',st=storeName(p.store),n=esc(p.name);
+  return `<li class="wd-scr"><span class="dot ${on?'on':'off'}" role="img" aria-label="${on?'온라인':'오프라인'}" title="${on?'온라인':'오프라인'}"></span><span class="nm" title="${n}">${n}</span><span class="st" title="${esc(st)}">${esc(st)}</span>
+   <span class="wd-act perm-lock"><button class="wd-act-mv" data-mv="${p.id}" aria-label="${n} 다른 영역으로 이동">이동</button><button class="wd-act-rm" data-rm="${p.id}" aria-label="${n} 영역에서 삭제">삭제</button></span>
+   <button class="wd-act-more perm-lock" data-actmore="${p.id}" aria-label="${n} 관리">${IC.dots}</button></li>`;};
+ /* 영역 연결 변경 — 화면·매장 ID는 그대로, 비디오월의 tiles[].ps · cells · cm(화면→콘텐츠) · p.wall만 바꾼다.
+    TODO(API): PATCH /walls/:id/areas (화면 이동·연결 해제) — 응답의 tiles/cm으로 교체 */
+ const tileOf=pid=>wallTiles(w).find(t=>(t.ps||[]).includes(pid));
+ const noOf=t=>(areas.find(a=>a.t===t)||{}).no;
+ const syncWall=()=>{w.cells=wallTiles(w).flatMap(t=>t.ps||[]);drawAreas();try{renderRail();renderList();}catch(e){}wallsRefresh();};
+ const openMoveDlg=p=>{
+  const from=tileOf(p.id);if(!from)return;let sel=null;
+  const ov=openModal(`<div class="modal-head"><div><h2>화면 이동</h2></div><button class="icon-btn" data-close aria-label="닫기">${IC.x}</button></div>
+   <div class="modal-body wd-mv">
+    <div class="wd-mv-target"><span class="dot ${p.stb&&p.status==='on'?'on':'off'}"></span><b title="${esc(p.name)}">${esc(p.name)}</b><span title="${esc(storeName(p.store))}">${esc(storeName(p.store))}</span></div>
+    <div class="wd-mv-lbl" id="wd-mv-lbl">이동할 영역</div>
+    <div class="wd-mv-list" role="radiogroup" aria-labelledby="wd-mv-lbl">${areas.map(({t,no})=>{const cur=t===from;
+     return `<button class="wd-mv-opt" role="radio" aria-checked="false" data-mvto="${no}" ${cur?'disabled':''}><span class="radio"></span><span class="lbl">영역 ${no}</span><span class="n">${cur?'현재 영역':`화면 ${(t.ps||[]).length}개`}</span></button>`}).join('')}</div>
+   </div>
+   <div class="modal-foot"><span class="grow"></span><button class="btn" data-close>취소</button><button class="btn btn-primary" id="wd-mv-ok" disabled>이동</button></div>`,{width:'440px'});
+  ov.querySelectorAll('[data-mvto]').forEach(b=>b.onclick=()=>{sel=+b.dataset.mvto;
+   ov.querySelectorAll('[data-mvto]').forEach(x=>{const on=+x.dataset.mvto===sel;x.classList.toggle('on',on);x.setAttribute('aria-checked',on);x.querySelector('.radio').classList.toggle('on',on);});
+   ov.querySelector('#wd-mv-ok').disabled=false;});
+  ov.querySelector('#wd-mv-ok').onclick=()=>{
+   const to=(areas.find(a=>a.no===sel)||{}).t;if(!to||to===from)return;
+   const ref=wallTileRef(w,to); /* 대상 영역 콘텐츠(비어 있으면 비디오월 공통 콘텐츠) */
+   from.ps=from.ps.filter(id=>id!==p.id);to.ps=(to.ps||[]).concat(p.id);
+   w.cm=w.cm||{};w.cm[p.id]=ref;
+   ov.remove();areaOpen.add(sel);syncWall();
+   toast(`'${p.name}' 화면을 영역 ${sel}(으)로 옮겼어요.`);
+  };
+ };
+ const openUnlinkDlg=p=>{
+  const from=tileOf(p.id);if(!from)return;const no=noOf(from);
+  if(w.cells.length<=1){toast('비디오월에는 화면이 1개 이상 있어야 해요. 비디오월을 해제하려면 더보기 메뉴를 이용해주세요.',{err:true});return}
+  const last=(from.ps||[]).length===1;
+  confirmDialog({title:'화면을 영역에서 삭제할까요?',
+   desc:`'${esc(p.name)}'(${esc(storeName(p.store))}) 화면이 비디오월 영역 ${no}에서 빠져요. 실제 매장 화면 정보는 삭제되지 않아요.${last?` 영역 ${no}에 연결된 화면이 없어져요.`:''}`,
+   confirmText:'삭제',danger:true,onConfirm:()=>{
+    from.ps=from.ps.filter(id=>id!==p.id);if(w.cm)delete w.cm[p.id];p.wall=null;
+    syncWall();toast(`'${p.name}' 화면을 영역 ${no}에서 삭제했어요.`);
+   }});
+ };
  const drawAreas=()=>{
   wrap.querySelector('#wd-areas').innerHTML=areas.map(({t,no})=>{
    const ps=(t.ps||[]).map(panelOf).filter(Boolean),a=wallTileContent(w,t),open=areaOpen.has(no)&&ps.length;
@@ -1363,6 +1404,10 @@ function openWallDrawer(w){
     ${open?`<ul class="wd-scr-list" id="wd-scr-${no}">${ps.map(scrRow).join('')}</ul>`:''}
    </section>`;}).join('');
   wrap.querySelectorAll('[data-wdarea]').forEach(b=>b.onclick=()=>{const n=+b.dataset.wdarea;areaOpen.has(n)?areaOpen.delete(n):areaOpen.add(n);drawAreas();});
+  wrap.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>openMoveDlg(panelOf(b.dataset.mv)));
+  wrap.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>openUnlinkDlg(panelOf(b.dataset.rm)));
+  wrap.querySelectorAll('[data-actmore]').forEach(b=>b.onclick=()=>{const p=panelOf(b.dataset.actmore);
+   popMenu(b,[{label:'다른 영역으로 이동',onClick:()=>openMoveDlg(p)},{label:'삭제',danger:true,onClick:()=>openUnlinkDlg(p)}]);});
  };
  drawAreas();
  wrap.addEventListener('mousedown',e=>{if(e.target===wrap)wrap.remove()});
