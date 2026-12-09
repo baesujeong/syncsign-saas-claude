@@ -115,9 +115,9 @@
   <div class="ple-body">
     <aside class="ple-lib">
       <div class="ple-lib-head">
-        <h3>라이브러리 <button class="btn btn-sm btn-tonal" id="ple-upload" style="margin-left:auto">＋ 즉시 업로드</button></h3>
         <!-- 데이터 유형(최상위) — 에디터 그래픽 패널과 같은 탭 컴포넌트(.wtabs.gph-tabs) -->
-        <div class="wtabs gph-tabs" id="ple-kind" role="tablist"><button data-plk="tpl" role="tab">템플릿</button><button data-plk="content" role="tab">콘텐츠</button></div>
+        <div class="wtabs gph-tabs" id="ple-kind" role="tablist" aria-label="라이브러리"><button data-plk="tpl" role="tab">템플릿</button><button data-plk="content" role="tab">콘텐츠</button></div>
+        <button class="btn btn-tonal ple-upload-btn" id="ple-upload">업로드</button>
         <div class="search-wrap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input class="input input-sm" id="ple-lib-q" placeholder="콘텐츠 검색"></div>
         <div id="ple-lib-folder"></div>
         <div class="ple-chips" id="ple-lib-chips"></div>
@@ -2337,11 +2337,12 @@ function drawPleLib(){
  const isTpl=pleKind==='tpl',nav=pleNav[pleKind],fs=isTpl?MY_FOLDERS:LIB_FOLDERS;
  if(nav.folder!=='all'&&!fs.some(f=>f.id===nav.folder))nav.folder='all'; /* 관리 페이지에서 삭제된 폴더 */
  $$('#ple-kind [data-plk]').forEach(b=>{const on=b.dataset.plk===pleKind;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});
- /* 즉시 업로드는 콘텐츠(이미지·동영상·URL) 업로드 — 템플릿에는 없음. 자리는 유지해 탭 위치가 흔들리지 않게 */
- $('#ple-upload').style.visibility=isTpl?'hidden':'';
+ /* 업로드는 콘텐츠(이미지·동영상·URL) 전용 — 템플릿 탭에서는 숨김(탭 아래라 탭 위치는 그대로) */
+ $('#ple-upload').hidden=isTpl;
  const q=$('#ple-lib-q');q.placeholder=isTpl?'템플릿 검색':'콘텐츠 검색';q.value=nav.q;
  $('#ple-lib-folder').innerHTML=folderDdHtml('ple-folder',fs,nav.folder);
- $('#ple-folder').onclick=e=>folderDdOpen(e.currentTarget,fs,id=>{nav.folder=id;drawPleLib()});
+ $('#ple-folder').onclick=e=>folderDdOpen(e.currentTarget,fs,id=>{nav.folder=id;drawPleLib()},
+  {cur:nav.folder,allLabel:isTpl?'전체 템플릿':'전체 콘텐츠'});
  const chips=$('#ple-lib-chips');chips.hidden=isTpl;
  chips.innerHTML=isTpl?'':[['all','전체'],['image','이미지'],['video','동영상'],['url','URL']].map(([k,l])=>`<button class="chip ${pleType===k?'on':''}" data-pt="${k}">${l}</button>`).join('');
  $$('#ple-lib-chips [data-pt]').forEach(b=>b.onclick=()=>{pleType=b.dataset.pt;drawPleLib()});
@@ -2358,7 +2359,7 @@ function drawPleItems(){
  /* 뷰어는 추가 경로(드래그·더블클릭·＋버튼)를 모두 비노출/미연결 — 재생 순서 읽기 전용과 일관 */
  const ro=!canEdit('playlists');
  const empty=nav.q?searchEmptyHtml(nav.q)
-  :!base.length?(isTpl?'<div class="empty"><b>템플릿이 없어요</b></div>':'<div class="empty"><b>콘텐츠가 없어요</b><span>즉시 업로드로 추가해보세요.</span></div>')
+  :!base.length?(isTpl?'<div class="empty"><b>템플릿이 없어요</b></div>':'<div class="empty"><b>콘텐츠가 없어요</b><span>업로드로 추가해보세요.</span></div>')
   :nav.folder!=='all'&&!base.some(inFolder)?'<div class="empty"><b>이 폴더는 비어 있어요</b></div>'
   :'<div class="empty"><b>조건에 맞는 항목이 없어요</b></div>';
  const list=$('#ple-lib-list');
@@ -2434,7 +2435,7 @@ function drawPleList(){
  list.ondragleave=()=>list.classList.remove('drop-ready');
  list.ondrop=e=>{list.classList.remove('drop-ready');const src=e.dataTransfer.getData('text/plsrc');if(src){e.preventDefault();addPleItem(src)}};
 }
-/* 즉시 업로드 (에디터 안에서) */
+/* 업로드 (에디터 안에서) */
 $('#ple-upload').onclick=e=>{
  popMenu(e.currentTarget,[
   {label:'URL 업로드',onClick:()=>openUrlModal(nm=>{pleNav.content.folder='all';drawPleLib();toast(`'${nm}'을 라이브러리에 추가했어요. 끌어다 놓아보세요.`)})},
@@ -2774,14 +2775,29 @@ function fDescIds(fs,id){const out=[id];fKids(fs,id).forEach(k=>out.push(...fDes
 function fSubDepth(fs,id){const ks=fKids(fs,id);return 1+(ks.length?Math.max(...ks.map(k=>fSubDepth(fs,k.id))):0)}
 function fFlat(fs,pid,depth){pid=pid||null;depth=depth||1;const out=[];fKids(fs,pid).forEach(f=>{out.push({f,depth});out.push(...fFlat(fs,f.id,depth+1))});return out}
 function fPath(fs,id){const p=[];let f=fs.find(x=>x.id===id);while(f){p.unshift(f.name);f=fs.find(x=>x.id===f.parent)}return p.join(' / ')}
-const fIndent=d=>'&nbsp;&nbsp;'.repeat(Math.max(0,d-1))+(d>1?'└ ':'');
-/* 폴더 선택 Dropdown — 에디터 그래픽 패널·재생목록 라이브러리 공용 컴포넌트(.bg-folder-dd + popMenu).
+/* 폴더 선택 Dropdown — 에디터 그래픽 패널·재생목록 라이브러리 공용 컴포넌트(.bg-folder-dd + .fd-pop 메뉴).
    fs: 각 관리 페이지의 폴더 배열 그대로(LIB_FOLDERS·MY_FOLDERS), cur: 'all' | 폴더 ID.
-   메뉴는 폴더 트리 순서(하위 폴더는 들여쓰기). 조회 범위는 호출부 기준 — 에디터와 동일하게 선택 폴더에 직접 속한 항목만. */
+   메뉴는 폴더 트리 순서(하위 폴더는 뎁스마다 16px 들여쓰기). 조회 범위는 호출부 기준 — 에디터와 동일하게 선택 폴더에 직접 속한 항목만. */
 const FOLDER_DD_IC='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg>';
 const FOLDER_DD_CHEV='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
 function folderDdHtml(id,fs,cur){const f=cur!=='all'&&fs.find(x=>x.id===cur);return `<button class="bg-folder-dd" id="${id}">${FOLDER_DD_IC}<span class="bg-folder-lbl">${f?f.name:'전체 폴더'}</span>${FOLDER_DD_CHEV}</button>`;}
-function folderDdOpen(anchor,fs,onPick){popMenu(anchor,[{label:'전체 폴더',onClick:()=>onPick('all')}].concat(fFlat(fs).map(({f,depth})=>({label:fIndent(depth)+f.name,onClick:()=>onPick(f.id)}))));}
+/* 폴더 선택 메뉴 — 관리 페이지 폴더 트리(.fr-item)와 같은 행: 폴더 아이콘 · 이름, 뎁스마다 16px 들여쓰기, 선택 행 파란 배경(항목 수는 표시하지 않음).
+   opts: cur(선택 폴더 id|'all') · allLabel */
+function folderDdOpen(anchor,fs,onPick,opts){
+ opts=opts||{};closeMenus();
+ const cur=opts.cur||'all';
+ const row=(id,name,depth)=>`<button class="fr-item ${cur===id?'on':''}" data-fdpick="${id}" role="menuitemradio" aria-checked="${cur===id}" style="padding-left:${8+(depth-1)*16}px">${FOLDER_DD_IC}<span class="fr-nm">${name}</span></button>`;
+ const m=document.createElement('div');m.className='menu-pop fd-pop';m.setAttribute('role','menu');
+ m.innerHTML=row('all',opts.allLabel||'전체 폴더',1)+fFlat(fs).map(({f,depth})=>row(f.id,f.name,depth)).join('');
+ document.body.appendChild(m);
+ const r=anchor.getBoundingClientRect();
+ m.style.minWidth=Math.max(220,r.width)+'px';
+ m.style.top=Math.min(r.bottom+6,innerHeight-m.offsetHeight-10)+'px';
+ m.style.left=Math.max(10,Math.min(r.left,innerWidth-m.offsetWidth-10))+'px';
+ m.querySelectorAll('[data-fdpick]').forEach(b=>b.onclick=()=>{closeMenus();onPick(b.dataset.fdpick)});
+ const on=m.querySelector('.fr-item.on');if(on&&on.offsetTop+on.offsetHeight>m.clientHeight)m.scrollTop=on.offsetTop-m.clientHeight/2+on.offsetHeight/2; /* 선택 폴더가 아래쪽이면 보이도록 */
+ openMenu=m;
+}
 /* 저장 방식 통일 — 저장 버튼 클릭 → 이름 입력 모달 → 저장 완료 (재생목록·비디오월 공용) */
 function saveNameModal({title,label='이름',initial='',placeholder='',confirmText='저장',onSave}){
  openModal(`<div class="modal-head"><h2>${title}</h2></div>

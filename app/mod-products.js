@@ -1811,7 +1811,7 @@ function renderGraphicLib(el){
    <div class="bg-grid" id="gph-grid"></div>`;
   body.querySelector('#gph-q').addEventListener('input',e=>{gLibQ=e.target.value.trim();drawGrid();});
   /* 폴더 선택 Dropdown — 재생목록 라이브러리와 공용 컴포넌트(prototype.html folderDdHtml/folderDdOpen) */
-  body.querySelector('#gph-folder').onclick=e=>folderDdOpen(e.currentTarget,LIB_FOLDERS,id=>{gFolder=id;drawLib();});
+  body.querySelector('#gph-folder').onclick=e=>folderDdOpen(e.currentTarget,LIB_FOLDERS,id=>{gFolder=id;drawLib();},{cur:gFolder,allLabel:'전체 콘텐츠'});
   body.querySelectorAll('[data-gtype]').forEach(b=>b.onclick=()=>{gType=b.dataset.gtype;drawLib();});
   drawGrid();
   function drawGrid(){
