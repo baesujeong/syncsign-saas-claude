@@ -3089,3 +3089,51 @@ button.scope-chev-btn:hover{background:var(--border);color:var(--text-2)}
 .modal-body.pv-body .play-stage{border:0}
 .modal-body.pv-body .play-stage .cap{left:20px;bottom:20px;font-size:16px}
 .modal-body.pv-body .play-stage .idx{right:20px;top:16px;font-size:14px;padding:5px 12px;background:rgba(0,0,0,.5)}
+
+/* ── 비디오월 정보 Drawer (.wd-drawer) — 텍스트 위계·여백 정리 ──
+   위계: 제목 20/600 · 섹션 16/600 · 영역 번호 14/600 · 콘텐츠명·화면명 14/500 · 화면 수·매장명 13/400 --text-3(UI 최소 13px)
+   간격: 미리보기↔화면 정보 28 · 섹션 제목↔첫 영역 12 · 영역 헤더↔콘텐츠 8 · 영역 그룹 상하 16 · 화면 행 40 */
+.wd-drawer .drawer-head{padding:22px 24px 4px}
+.wd-drawer .drawer-head h2{font-size:20px;font-weight:600;gap:8px;padding-right:40px}
+.wd-drawer .drawer-head h2 .badge{height:24px;font-size:13px;font-weight:500;gap:4px;background:var(--border);border-color:transparent;color:var(--text-2)}
+.wd-drawer .drawer-head>[data-close]{top:20px;right:20px}
+.wd-drawer .drawer-body{padding:16px 24px 24px}
+.wd-drawer .dsec{margin-bottom:28px}
+.wd-drawer .dsec:last-child{margin-bottom:0}
+.wd-drawer .dsec>h3{font-size:16px;font-weight:700;margin:0 0 12px}
+.wd-edit{margin-left:auto;height:28px;padding:0 4px;background:none;border:0;border-radius:var(--r-sm);font-size:14px;font-weight:500;color:var(--blue);cursor:pointer}
+.wd-edit:hover{text-decoration:underline}
+.wd-edit:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.wd-drawer .drawer-foot{padding:12px 24px}
+.wd-drawer .drawer-foot .btn-icon{width:40px;padding:0}
+/* 미리보기: 검은 베젤 + 영역 사이 얇은 선 + 좌상단 「영역 N」 알약 */
+.wd-preview{position:relative;aspect-ratio:16/9;background:#15161C;border-radius:var(--r-lg);overflow:hidden}
+.wd-preview>div{inset:5px!important}
+.wd-preview .wall-cells{border-radius:var(--r-sm);overflow:hidden}
+.wd-preview .wall-cells>div{border-radius:0!important}
+.wd-tile{position:absolute;inset:0}
+.wd-tile-lbl{position:absolute;left:8px;top:8px;height:22px;padding:0 8px;border-radius:99px;background:rgba(40,40,48,.6);color:#fff;font-size:13px;font-weight:500;display:inline-flex;align-items:center}
+/* 영역 카드: 테두리 카드 안에 헤더(영역 N + chevron / 썸네일 · 콘텐츠명 · 연결된 화면 N) → 펼치면 회색 헤더 + 화면 목록 */
+.wd-area{border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface);overflow:hidden}
+.wd-area+.wd-area{margin-top:8px}
+.wd-area-head{display:flex;flex-direction:column;gap:8px;width:100%;padding:12px 12px 14px;background:none;border:0;text-align:left;cursor:pointer;color:inherit;transition:background .15s}
+.wd-area-head:disabled{cursor:default}
+.wd-area-head:hover:not(:disabled){background:var(--sunken)}
+.wd-area-head:focus-visible{outline:2px solid var(--blue);outline-offset:-2px;border-radius:var(--r-lg)}
+.wd-area.open .wd-area-head{background:var(--sunken);border-bottom:1px solid var(--border)}
+.wd-area-head .top{display:flex;align-items:center;width:100%}
+.wd-area-head .lbl{font-size:14px;font-weight:700;color:var(--text)}
+.wd-chev{margin-left:auto;display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;flex:none;color:var(--text-3)}
+.wd-chev .chev{width:16px;height:16px;transform:rotate(90deg);transition:transform .15s}
+.wd-area.open .wd-chev .chev{transform:rotate(-90deg)}
+.wd-content{display:flex;align-items:center;gap:12px;width:100%;min-width:0}
+.wd-thumb{width:72px;height:40px;border-radius:4px;border:1px solid var(--border);flex:none}
+.wd-content .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.wd-content .nm{font-size:14px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wd-content .sub{font-size:13px;color:var(--text-3)}
+/* 연결 화면 목록 (List B): 상태 Dot · 화면명 · 매장명(우측) 한 줄, 행 32px, 구분선 없음. 8행을 넘으면 목록 안에서 스크롤 */
+.wd-scr-list{list-style:none;margin:0;padding:8px 12px 12px;max-height:276px;overflow-y:auto}
+.wd-scr{display:flex;align-items:center;gap:8px;height:32px;padding:0 8px}
+.wd-scr .dot{width:8px;height:8px;flex:none}
+.wd-scr .nm{flex:1 1 auto;min-width:0;font-size:13px;font-weight:400;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wd-scr .st{flex:0 1 auto;min-width:0;max-width:45%;margin-left:16px;font-size:13px;font-weight:400;color:var(--text-3);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
