@@ -2973,7 +2973,7 @@ function renderWallsPage(root){
     <span class="checkbox check ${wallsChecked.has(w.id)?'on':''}" data-vwc="${w.id}" role="checkbox" aria-label="${w.name} 선택">${IC.check}</span>
     <div class="body">
      <div class="nm">${w.name}</div>
-     <div class="sub">${wallStoreLabel(w,true)} · 화면 ${w.cells.length}개</div>
+     <div class="sub num">연결된 화면 ${w.cells.length}개</div>
      <div class="vw-chips">
       <span class="vw-chip">${wallPeriodLabel(w)}</span>
       <span class="vw-chip">${wallTimeLabel(w)}</span>
