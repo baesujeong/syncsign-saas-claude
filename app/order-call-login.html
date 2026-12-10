@@ -8,7 +8,8 @@
 <!--
  주문호출관리 시스템 로그인 (SyncSign SaaS 전용) — 매장 관리 › 매장 상세 › [번호호출] › '수동 입력' 사이트 링크의 도착 페이지.
  매장에는 별도 계정·비밀번호가 없다. 매장을 관리하는 사용자가 SyncSign 개인 계정으로 로그인한 뒤 매장을 고른다.
- 흐름: Step 01 관리자 계정 로그인(이메일·비밀번호) → Step 02 번호호출을 사용할 매장 선택 → [시작하기] → 주문호출 화면(이번 범위 밖, 자리표시).
+ 흐름: Step 01 관리자 계정 로그인(이메일·비밀번호) → Step 02 번호호출을 사용할 매장 선택 → [시작하기] → Step 03 주문호출 화면.
+ Step 03 프로세스: 왼쪽에서 번호 [등록](준비중) → [준비완료] = 호출(화면 송출 60초) → 60초 뒤 화면에서만 내려감(0:00) → [재호출] / [픽업 완료](목록에서 빠짐).
  매장 목록 권한(서버가 판단, 프론트는 받은 목록만 그린다)
   · 최고관리자(owner)            → 브랜드 전체 매장
   · 관리자·뷰어(admin/viewer)    → 계정에 연결된 매장만 (사용자 관리의 '담당 매장' 범위 · 매장 관리의 담당자 지정)
@@ -21,6 +22,14 @@
                 manual = 번호호출 '수동 입력' 사용 중(선택 가능). 매장이 많으면 ?q= 서버 검색으로 전환
   · 시작:       POST /order-call/sessions {storeId} (Authorization) → 주문호출 화면 진입. 403 = 그 사이 권한 회수 → 목록 다시 조회
   · 최종 도메인 확정 시 CMS 링크(prototype.html drawCallTab의 call-url) 표시 주소도 함께 교체
+  · 번호 목록:  GET  /order-call/stores/:id/numbers → [{id,no,status:'waiting'|'called'|'picked',createdAt,calledAt,callCount,pickedAt}] + serverNow
+  · 등록:       POST /order-call/stores/:id/numbers {no} → 409 = 같은 번호가 준비중·호출 중·호출 종료로 이미 있음
+  · 호출(완료): POST /order-call/numbers/:id/call   → 서버가 calledAt(서버 시각)·callCount 갱신 + 매장 화면에 송출(푸시)
+  · 재호출:     POST /order-call/numbers/:id/recall → 위와 같음. 같은 레코드를 갱신(새 번호 생성 안 함). 호출 중이면 409
+  · 픽업 완료:  POST /order-call/numbers/:id/pickup → status=picked, 호출 중이었다면 화면에서 즉시 내림
+  · 삭제:       DELETE /order-call/numbers/:id (준비중만)
+  · 60초 송출 종료는 서버(또는 디스플레이)가 calledAt 기준으로 처리한다. 이 페이지는 calledAt으로 남은 시간을 계산해 보여주기만 한다.
+    서버 시각과 PC 시각 차이를 막으려면 응답의 serverNow로 오프셋을 보정할 것(ocNow).
 -->
 <style>
 body.ocl{overflow:auto;background:var(--bg);min-height:100vh;display:flex;flex-direction:column}
@@ -77,13 +86,44 @@ body.ocl #app{flex:1;display:flex;flex-direction:column;min-width:0;height:auto;
 .ocl-state{padding:36px 16px;text-align:center;font-size:13px;color:var(--text-3);line-height:1.6;word-break:keep-all}
 .ocl-state b{display:block;color:var(--text-2);font-size:15px;margin-bottom:4px}
 .ocl-state .btn{margin-top:14px}
-/* 로그인 이후(이번 범위 밖 — 자리표시) */
-.ocl-app{flex:1;display:flex;flex-direction:column}
-.ocl-bar{display:flex;align-items:center;gap:14px;height:64px;padding:0 32px;background:var(--surface);border-bottom:1px solid var(--border);flex:none}
-.ocl-bar .sep{width:1px;height:18px;background:var(--border-2)}
-.ocl-bar .nm{font-size:15px;font-weight:700}
-.ocl-ph{flex:1;display:flex;align-items:center;justify-content:center;padding:40px 16px}
-.ocl-ph .empty{background:var(--surface);border:1px dashed var(--border-2);border-radius:var(--r-xl);width:100%;max-width:560px}
+/* Step 03 주문호출 화면 — 3열: 주문 번호 입력 | 준비중 | 준비 완료 (목록 열은 화면 높이를 채우고 각자 스크롤) */
+body.ocl.oc-on{height:100vh;overflow:hidden}
+.ocl-app{flex:1;display:flex;flex-direction:column;min-height:0;height:100vh}
+.ocl-bar{display:flex;align-items:center;gap:14px;height:56px;padding:0 24px;background:var(--surface);border-bottom:1px solid var(--border);flex:none}
+.ocl-bar>svg{height:22px!important}
+.ocl-bar .sep{width:1px;height:16px;background:var(--border-2);flex:none}
+.ocl-bar .nm{min-width:0;font-size:15px;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.oc-conn{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;color:var(--text-2);white-space:nowrap}
+.oc-conn::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--green)}
+.oc-conn.off{color:var(--red);font-weight:600}
+.oc-conn.off::before{background:var(--red)}
+.oc-board{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:20px;padding:20px}
+.oc-col{display:flex;flex-direction:column;min-height:0;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden}
+.oc-col.list{align-self:stretch}
+.oc-col-head{display:flex;align-items:center;gap:8px;height:64px;padding:0 20px;border-bottom:1px solid var(--border);flex:none}
+.oc-col-head h2{margin:0;font-size:20px;font-weight:700;color:var(--text)}
+.oc-col-head .n{font-size:20px;font-weight:700;color:var(--blue);font-variant-numeric:tabular-nums}
+.oc-reg{padding:24px 20px}
+.oc-reg .input{width:100%;height:56px;padding:0 16px;font-size:20px;font-weight:700}
+.oc-reg .input::placeholder{font-size:15px;font-weight:400}
+.oc-reg .btn{width:100%;height:56px;margin-top:12px;font-size:16px}
+.oc-reg .ferr{margin-top:8px}
+.oc-reg .ferr[hidden]{display:none}
+.oc-list{flex:1;min-height:0;overflow-y:auto;margin:0;padding:0;list-style:none;overscroll-behavior:contain}
+.oc-list .empty{height:100%;padding:40px 20px}
+.oc-row{display:flex;align-items:center;gap:8px;height:80px;padding:0 16px 0 20px;border-bottom:1px solid var(--border)}
+.oc-row.calling{background:var(--blue-50)}
+.oc-no{flex:1;min-width:0;font-size:32px;line-height:1;font-weight:800;letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.oc-time{margin-right:8px;font-size:20px;font-weight:700;color:var(--blue);font-variant-numeric:tabular-nums}
+.oc-row:not(.calling) .oc-time{color:var(--text-3);font-weight:600} /* 송출 끝난 0:00은 흐리게 — 진행 중 카운트다운(파랑)과 구분 */
+.oc-row .btn{flex:none;height:48px;min-width:88px;padding:0 14px;font-size:15px}
+.oc-row.flash{animation:ocflash 1.4s ease-out}
+@keyframes ocflash{0%,50%{background:var(--amber-bg)}100%{background:transparent}}
+.oc-row.calling.flash{animation:ocflashb 1.4s ease-out}
+@keyframes ocflashb{0%,50%{background:var(--amber-bg)}100%{background:var(--blue-50)}}
+/* 좁은 화면: 입력은 위 전체 폭, 목록 2열 → 640 이하는 한 줄씩(페이지 스크롤) */
+@media (max-width:1100px){.oc-board{grid-template-columns:1fr 1fr;grid-template-rows:auto minmax(0,1fr);padding:16px;gap:16px}.oc-col.reg-col{grid-column:1/-1}.oc-reg{padding:24px 20px;display:flex;gap:12px;flex-wrap:wrap}.oc-reg .input{flex:1;width:auto;min-width:0}.oc-reg .btn{width:140px;margin-top:0}.oc-reg .ferr{flex-basis:100%;margin-top:0}}
+@media (max-width:640px){body.ocl.oc-on{height:auto;overflow:auto}.ocl-app{height:auto;min-height:100vh}.oc-board{grid-template-columns:1fr;grid-template-rows:none;padding:12px}.oc-col.list{max-height:70vh}.oc-col-head{height:60px}.oc-col-head h2,.oc-col-head .n{font-size:19px}.oc-no{font-size:28px}.oc-row{height:72px;padding:0 12px 0 16px;gap:6px}.oc-row .btn{min-width:72px;height:44px;padding:0 10px}.oc-reg .btn{width:96px}.oc-time{font-size:17px;margin-right:2px}.ocl-bar>svg{display:none!important}.ocl-bar .sep:first-of-type{display:none}}
 @media (max-width:520px){.ocl-top{padding:18px 16px}.ocl-card{padding:32px 20px 28px;border-radius:var(--r-lg)}.ocl-bar{padding:0 16px;gap:10px}.ocl-bar .who{display:none}}
 </style>
 </head>
@@ -127,9 +167,10 @@ google:'<svg width="18" height="18" viewBox="0 0 48 48"><path fill="#FFC107" d="
  x:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
 };
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function toast(msg,{err}={}){
+function toast(msg,{err,action,onAction}={}){
  const t=document.createElement('div');t.className='toast'+(err?' err':'');
  t.innerHTML=`${err?IC.x:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 5 5 10-11"/></svg>'}<span>${msg}</span>`;
+ if(action){const b=document.createElement('button');b.type='button';b.textContent=action;b.onclick=()=>{onAction&&onAction();t.remove();};t.appendChild(b);}
  $('#toasts').appendChild(t);setTimeout(()=>{t.classList.add('out');setTimeout(()=>t.remove(),320)},3200);
 }
 const ROLE_META={owner:['최고관리자','role-owner'],admin:['관리자','role-admin'],viewer:['뷰어','role-viewer']};
@@ -196,6 +237,31 @@ async function apiStart(storeId){
  if(window.__OCL_START_FORBIDDEN)throw {status:403};
  return {storeId};
 }
+/* 번호 목록 — 프로토타입은 매장별로 localStorage('ss.orderCall.<storeId>')에 보관해 새로고침·재진입해도 상태가 유지된다.
+   처음 들어온 매장은 상태별 확인용 데모 번호(ocSeed)로 시작. 시각은 모두 epoch ms(서버 기준 시각으로 교체) */
+const ocKey=id=>'ss.orderCall.'+id;
+function ocSeed(){
+ const n=Date.now(),m=60000;let i=0;
+ const mk=(no,status,o)=>Object.assign({id:'n'+(++i)+'_'+n,no,status,createdAt:n-m*10,calledAt:null,callCount:0,pickedAt:null},o);
+ return [
+  mk('1052','picked',{createdAt:n-m*25,calledAt:n-m*20,callCount:1,pickedAt:n-m*18}),  /* 픽업 완료 */
+  mk('1053','called',{createdAt:n-m*18,calledAt:n-m*6,callCount:2}),                   /* 호출 종료(재호출 1번 했음) */
+  mk('1055','called',{createdAt:n-m*15,calledAt:n-m*3,callCount:1}),                   /* 호출 종료 */
+  mk('1057','called',{createdAt:n-m*9,calledAt:n-35e3,callCount:1}),                   /* 호출 중 (25초 남음) */
+  mk('1058','called',{createdAt:n-m*8,calledAt:n-12e3,callCount:1}),                   /* 호출 중 (48초 남음) */
+  mk('1059','waiting',{createdAt:n-m*6}),mk('1060','waiting',{createdAt:n-m*4}),mk('1061','waiting',{createdAt:n-m*2}), /* 준비중 */
+ ];
+}
+async function apiNumbers(storeId){
+ await wait(500);
+ let v=null;try{v=JSON.parse(localStorage.getItem(ocKey(storeId))||'null');}catch(e){}
+ return Array.isArray(v)?v:ocSeed();
+}
+/* 상태 변경 API(등록·호출·재호출·픽업·삭제) 목업 — 응답 지연만 흉내. 실제 변경은 호출부에서 반영 후 ocSave()로 보관 */
+const apiMutate=()=>wait(250);
+/* 새로고침해도 주문호출 화면으로 돌아오도록 세션 보관(실서비스: accessToken + 선택 매장) */
+const SESSION_KEY='ss.ocSession';
+const saveSession=v=>{try{v?sessionStorage.setItem(SESSION_KEY,JSON.stringify(v)):sessionStorage.removeItem(SESSION_KEY);}catch(e){}};
 /* ═══════════ /MOCK ═══════════ */
 
 let me=null;            /* 로그인한 계정 {id,name,email,role} — 실서비스는 accessToken과 함께 보관 */
@@ -204,6 +270,7 @@ let picked=null,q='';
 
 /* ───────── Step 01. 관리자 계정 로그인 ───────── */
 function renderLogin(prefill=''){
+ ocStop();saveSession(null);
  me=null;list=null;picked=null;q='';
  document.title='주문호출관리 시스템 — SyncSign';
  $('#app').innerHTML=`
@@ -280,6 +347,7 @@ async function loginGoogle(){
 
 /* ───────── Step 02. 번호호출 사용할 매장 선택 ───────── */
 function renderStores(){
+ ocStop();saveSession(null);
  document.title='매장 선택 · 주문호출관리 — SyncSign';
  const [roleNm,roleCls]=ROLE_META[me.role]||ROLE_META.admin;
  const owner=me.role==='owner';
@@ -372,6 +440,7 @@ async function start(){
  b.dataset.loading='1';b.disabled=true;b.innerHTML='<span class="spinner inv"></span>';
  try{
   await apiStart(s.id);
+  saveSession({me,store:s});
   renderApp(s);
  }catch(e){
   delete b.dataset.loading;b.textContent='시작하기';
@@ -380,19 +449,173 @@ async function start(){
  }
 }
 
-/* ───────── 진입 이후 — 주문호출 화면은 이번 범위 밖이라 자리표시만 둔다 ───────── */
+/* ───────── Step 03. 주문호출 화면 ─────────
+   상태: waiting(준비중) → [준비완료] = 호출 → called → [픽업 완료] → picked(목록에서 빠짐)
+   called는 calledAt 기준으로 파생: 60초 안 = 호출 중(매장 화면 송출, 남은 시간 표시) / 지남 = 호출 종료(화면에서만 내림, 0:00 + [재호출]).
+   재호출은 같은 레코드의 calledAt·callCount만 갱신한다. 타이머는 번호별 calledAt으로 계산하므로 여러 번호가 서로 독립이고 새로고침해도 이어진다. */
+const CALL_MS=(window.__OCL_CALL_SEC||60)*1000;     /* 송출 시간. 데모 확인용: window.__OCL_CALL_SEC=10 */
+let oc=null;                                         /* {store, items:null|'err'|[], pending:Set<id>, pendingAct:'id:act', timer, liveIds} */
+const ocNow=()=>Date.now();                          /* TODO(API): Date.now() + (serverNow - 응답 수신 시각) 오프셋 */
+const ocState=it=>it.status==='waiting'?'waiting':it.status==='picked'?'picked':(ocNow()-it.calledAt<CALL_MS?'calling':'ended');
+const ocLeft=it=>Math.max(0,CALL_MS-(ocNow()-it.calledAt));
+const ocSave=()=>{if(!oc||!Array.isArray(oc.items))return;try{localStorage.setItem(ocKey(oc.store.id),JSON.stringify(oc.items));}catch(e){}};
+const mmss=ms=>{const s=Math.ceil(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');};
+const ocFind=id=>oc&&Array.isArray(oc.items)&&oc.items.find(x=>x.id===id);
+function ocStop(){if(oc&&oc.timer)clearInterval(oc.timer);oc=null;document.body.classList.remove('oc-on');window.removeEventListener('online',ocConn);window.removeEventListener('offline',ocConn);}
+/* 상단 연결 상태 — 프로토타입은 브라우저 온라인 여부. TODO(API): 실시간 채널(WebSocket 등) 연결 상태로 교체 */
+function ocConn(){const el=$('#oc-conn');if(!el)return;const on=navigator.onLine!==false;el.textContent=on?'연결됨':'연결 끊김';el.classList.toggle('off',!on);}
+
 function renderApp(s){
+ ocStop();
+ oc={store:s,items:null,pending:new Set(),pendingAct:null,timer:null,liveIds:''};
  document.title=`${s.name} · 주문호출관리 — SyncSign`;
+ document.body.classList.add('oc-on');
  $('#app').innerHTML=`<div class="ocl-app">
-  <header class="ocl-bar">${LOGO}<span class="sep"></span><span class="nm">${esc(s.name)}</span>
-   <span style="flex:1"></span><span class="who" style="font-size:13px;color:var(--text-3)">${esc(me.name)} · ${esc(me.email)}</span>
-   <button class="btn btn-sm" id="ocl-switch">매장 변경</button><button class="btn btn-sm" id="ocl-out">로그아웃</button></header>
-  <main class="ocl-ph"><div class="empty"><b>주문호출 화면</b><span>'${esc(s.name)}' 매장으로 번호호출을 시작했어요.<br>주문 번호 입력·호출 화면은 이번 프로토타입 범위에 포함되지 않아요.</span></div></main></div>`;
- toast(`'${esc(s.name)}' 매장으로 시작했어요.`);
+  <header class="ocl-bar">${LOGO}<span class="sep"></span><span class="nm">${esc(s.name)}</span><span class="sep"></span><span class="oc-conn" id="oc-conn" role="status"></span>
+   <span style="flex:1"></span>
+   <span class="who" style="font-size:13px;color:var(--text-3)">${esc(me.name)} · ${esc(me.email)}</span>
+   <button class="btn btn-sm" id="ocl-switch" type="button">매장 변경</button><button class="btn btn-sm" id="ocl-out" type="button">로그아웃</button></header>
+  <main class="oc-board">
+   <section class="oc-col reg-col" aria-labelledby="oc-h-reg"><div class="oc-col-head"><h2 id="oc-h-reg">주문 번호 입력</h2></div>
+    <form class="oc-reg" id="oc-form" novalidate autocomplete="off">
+     <input class="input" id="oc-no" inputmode="numeric" maxlength="4" placeholder="입력" aria-label="주문 번호" aria-describedby="oc-err">
+     <button class="btn btn-primary" id="oc-add" type="submit">등록</button>
+     <div class="ferr" id="oc-err" role="alert" hidden></div>
+    </form></section>
+   <section class="oc-col list" aria-labelledby="oc-h-wait"><div class="oc-col-head"><h2 id="oc-h-wait">준비중</h2><span class="n" id="oc-n-wait"></span></div>
+    <ul class="oc-list" id="oc-wait" aria-live="polite"></ul></section>
+   <section class="oc-col list" aria-labelledby="oc-h-ready"><div class="oc-col-head"><h2 id="oc-h-ready">준비 완료</h2><span class="n" id="oc-n-ready"></span></div>
+    <ul class="oc-list" id="oc-ready"></ul></section>
+  </main></div>`;
  $('#ocl-switch').onclick=()=>{q='';renderStores();};
  $('#ocl-out').onclick=()=>{toast('로그아웃했어요.');renderLogin();};
+ ocConn();window.addEventListener('online',ocConn);window.addEventListener('offline',ocConn);
+ const inp=$('#oc-no');
+ inp.addEventListener('input',()=>{const v=inp.value.replace(/\D/g,'');if(v!==inp.value)inp.value=v;ocErr('');});
+ $('#oc-form').onsubmit=e=>{e.preventDefault();ocRegister();};
+ /* 목록 버튼은 위임으로 처리(다시 그려도 바인딩 유지) */
+ const onList=e=>{const b=e.target.closest('button[data-act]');if(b)ocAct(b.dataset.act,b.closest('[data-id]').dataset.id);};
+ $('#oc-wait').onclick=onList;$('#oc-ready').onclick=onList;
+ drawBoard();
+ inp.focus();
+ const st=oc;
+ apiNumbers(s.id).then(items=>{
+  if(oc!==st)return;                                 /* 불러오는 중 매장 변경·로그아웃 */
+  oc.items=items;ocSave();drawBoard();
+  oc.timer=setInterval(ocTick,500);
+ }).catch(()=>{if(oc!==st)return;oc.items='err';drawBoard();});
 }
-renderLogin();
+/* 0.5초마다: 호출 중 번호의 남은 시간만 갱신. 호출 중 → 호출 종료로 바뀐 번호가 생기면 전체 다시 그림(0:00 + [재호출]) */
+function ocTick(){
+ if(!oc||!Array.isArray(oc.items))return;
+ const live=oc.items.filter(it=>ocState(it)==='calling').map(it=>it.id).join(',');
+ if(live!==oc.liveIds){drawBoard();return;}
+ oc.items.forEach(it=>{if(ocState(it)!=='calling')return;
+  const t=document.querySelector(`#oc-ready [data-id="${it.id}"] .oc-time`);if(t)t.textContent=mmss(ocLeft(it));});
+}
+function drawBoard(){
+ if(!oc)return;
+ const W=$('#oc-wait'),Rd=$('#oc-ready');if(!W)return;
+ if(!Array.isArray(oc.items)){
+  const err=oc.items==='err';
+  const ph=err?`<li class="empty" role="alert"><b>번호 목록을 불러오지 못했어요</b><span>네트워크 상태를 확인하고 다시 시도해 주세요.</span><button class="btn btn-sm" type="button" id="oc-retry">다시 시도</button></li>`
+   :`<li class="empty" aria-busy="true"><span class="spinner"></span></li>`;
+  W.innerHTML=ph;Rd.innerHTML=err?'':ph;$('#oc-n-wait').textContent=$('#oc-n-ready').textContent='';
+  if(err)$('#oc-retry').onclick=()=>renderApp(oc.store);
+  return;
+ }
+ const by={waiting:[],calling:[],ended:[],picked:[]};
+ oc.items.forEach(it=>by[ocState(it)].push(it));
+ by.waiting.sort((a,b)=>a.createdAt-b.createdAt);                 /* 준비중: 등록 순 */
+ by.calling.sort((a,b)=>b.calledAt-a.calledAt);                   /* 준비 완료: 호출 중(최근 호출 순) → 호출 종료(최근 호출 순) */
+ by.ended.sort((a,b)=>b.calledAt-a.calledAt);
+ oc.liveIds=by.calling.map(it=>it.id).join(',');
+ const busy=id=>oc.pending.has(id)?'disabled':'';
+ const spin=(id,act,label,inv)=>oc.pendingAct===id+':'+act?`<span class="spinner${inv?' inv':''}"></span>`:label; /* 누른 버튼에만 스피너 */
+ $('#oc-n-wait').textContent=by.waiting.length;
+ W.innerHTML=by.waiting.length?by.waiting.map(it=>`<li class="oc-row" data-id="${it.id}">
+   <span class="oc-no">${esc(it.no)}</span>
+   <button class="btn" type="button" data-act="del" ${busy(it.id)}>취소</button>
+   <button class="btn btn-primary" type="button" data-act="call" ${busy(it.id)}>${spin(it.id,'call','준비완료',1)}</button></li>`).join('')
+  :`<li class="empty"><b>준비중인 번호가 없어요</b><span>주문 번호를 입력하고 등록해 주세요.</span></li>`;
+ const ready=[...by.calling,...by.ended];
+ $('#oc-n-ready').textContent=ready.length;
+ Rd.innerHTML=ready.length?ready.map(it=>{const live=ocState(it)==='calling';
+  return `<li class="oc-row ${live?'calling':''}" data-id="${it.id}" aria-label="${esc(it.no)}번 ${live?'호출 중':'호출 종료'} · ${it.callCount}회 호출">
+   <span class="oc-no">${esc(it.no)}</span>
+   <span class="oc-time" aria-label="남은 송출 시간">${live?mmss(ocLeft(it)):'0:00'}</span>
+   ${live?'':`<button class="btn" type="button" data-act="recall" ${busy(it.id)}>${spin(it.id,'recall','재호출')}</button>`}
+   <button class="btn btn-primary" type="button" data-act="pick" ${busy(it.id)}>${spin(it.id,'pick','픽업 완료',1)}</button></li>`;}).join('')
+  :`<li class="empty"><b>준비 완료된 번호가 없어요</b><span>준비중 번호의 [준비완료]를 누르면 매장 화면에 호출돼요.</span></li>`;
+}
+function ocErr(msg,focusId){
+ const e=$('#oc-err'),inp=$('#oc-no');if(!e)return;
+ e.textContent=msg;e.hidden=!msg;inp.classList.toggle('error',!!msg);
+ if(focusId)ocFlash(focusId);
+}
+function ocFlash(id){
+ const r=document.querySelector(`.oc-list [data-id="${id}"]`);if(!r)return;
+ r.scrollIntoView({block:'nearest'});r.classList.remove('flash');void r.offsetWidth;r.classList.add('flash');
+}
+/* 번호 등록 → 준비중. 같은 번호가 준비중·호출 중·호출 종료로 남아 있으면 막고 해당 행을 강조(픽업 완료된 번호는 새로 등록 가능) */
+async function ocRegister(){
+ if(!oc||!Array.isArray(oc.items))return;
+ const inp=$('#oc-no'),go=$('#oc-add');if(go.dataset.loading)return;
+ const no=inp.value.trim();
+ if(!no){ocErr('주문 번호를 입력해 주세요.');inp.focus();return;}
+ const dup=oc.items.find(it=>it.no===no&&it.status!=='picked');
+ if(dup){const k=ocState(dup);
+  ocErr(k==='waiting'?`${no}번은 이미 준비중이에요.`:k==='calling'?`${no}번은 지금 호출 중이에요.`:`${no}번은 호출이 끝난 번호예요. 준비 완료에서 재호출해 주세요.`,dup.id);
+  inp.select();return;}
+ go.dataset.loading='1';go.disabled=true;go.innerHTML='<span class="spinner inv"></span>';
+ const st=oc;
+ try{
+  await apiMutate();                                  /* TODO(API): POST /order-call/stores/:id/numbers {no} (409 = 중복) */
+  if(oc!==st)return;
+  const it={id:'n'+Date.now()+Math.random().toString(36).slice(2,6),no,status:'waiting',createdAt:ocNow(),calledAt:null,callCount:0,pickedAt:null};
+  oc.items.push(it);ocSave();drawBoard();
+  inp.value='';ocErr('');ocFlash(it.id);
+ }catch(e){toast('번호를 등록하지 못했어요. 다시 시도해 주세요.',{err:true});}
+ finally{if(oc===st){delete go.dataset.loading;go.disabled=false;go.textContent='등록';inp.focus();}}
+}
+/* 행 액션 — 같은 번호에 요청이 진행 중이면 무시(중복 클릭 방지), 실행 직전에 상태를 다시 확인 */
+async function ocAct(act,id){
+ if(!oc||oc.pending.has(id))return;
+ const it=ocFind(id);if(!it)return;
+ const k=ocState(it);
+ if(act==='del'){                                     /* 준비중 [취소] = 잘못 등록한 번호 삭제 */
+  if(k!=='waiting')return;
+  const i=oc.items.indexOf(it);oc.items.splice(i,1);ocSave();drawBoard();  /* TODO(API): DELETE /order-call/numbers/:id */
+  const st=oc;
+  toast(`${esc(it.no)}번 등록을 취소했어요.`,{action:'되돌리기',onAction:()=>{
+   if(oc!==st)return;
+   if(oc.items.some(x=>x.no===it.no&&x.status!=='picked')){toast(`${esc(it.no)}번이 이미 다시 등록돼 있어요.`,{err:true});return;}
+   oc.items.splice(Math.min(i,oc.items.length),0,it);ocSave();drawBoard();ocFlash(it.id);}});
+  return;
+ }
+ if(act==='call'&&k!=='waiting')return;
+ if(act==='recall'&&k!=='ended'){if(k==='calling')toast(`${esc(it.no)}번은 이미 호출 중이에요.`,{err:true});return;}
+ if(act==='pick'&&k!=='calling'&&k!=='ended')return;
+ oc.pending.add(id);oc.pendingAct=id+':'+act;drawBoard();
+ const st=oc;
+ try{
+  await apiMutate();                                  /* TODO(API): POST /order-call/numbers/:id/{call|recall|pickup} */
+  if(oc!==st)return;
+  if(act==='call'||act==='recall'){it.status='called';it.calledAt=ocNow();it.callCount=(it.callCount||0)+1;}
+  else{it.status='picked';it.pickedAt=ocNow();}      /* 픽업 완료 → 준비 완료 목록에서 빠짐(재호출 불가). 실수 대비 되돌리기 제공 */
+  ocSave();
+  if(act==='pick'){
+   const prev={calledAt:it.calledAt};
+   toast(`${esc(it.no)}번을 픽업 완료했어요.`,{action:'되돌리기',onAction:()=>{
+    if(oc!==st||it.status!=='picked')return;
+    it.status='called';it.pickedAt=null;it.calledAt=prev.calledAt;ocSave();drawBoard();ocFlash(it.id);}});
+  }else toast(act==='call'?`${esc(it.no)}번을 호출했어요.`:`${esc(it.no)}번을 다시 호출했어요.`);
+ }catch(e){toast('처리하지 못했어요. 다시 시도해 주세요.',{err:true});}
+ finally{if(oc===st){oc.pending.delete(id);oc.pendingAct=null;drawBoard();if(act!=='pick')ocFlash(id);}}
+}
+/* 새로고침: 보관된 세션이 있으면 주문호출 화면으로 바로 복귀 (번호 상태·남은 시간은 calledAt 기준으로 이어짐) */
+(()=>{let v=null;try{v=JSON.parse(sessionStorage.getItem(SESSION_KEY)||'null');}catch(e){}
+ if(v&&v.me&&v.store){me=v.me;renderApp(v.store);}else renderLogin();})();
 })();
 </script>
 </body>
