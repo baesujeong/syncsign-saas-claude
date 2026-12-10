@@ -122,13 +122,13 @@ const WALLS=[{id:'w1',name:'잠실 미디어월',store:JAMSIL.id,rows:2,cols:2,c
 /* 비디오월 편성 건수: 위저드로 등록된 실제 SCHED('W:id')를 우선하고, 없으면 시드값(schedN) 폴백 */
 const wallSchedN=w=>SCHED.filter(b=>b.content==='W:'+w.id).length||w.schedN||0;
 WALLS[0].cells.forEach(id=>{const p=PANELS.find(x=>x.id===id);p.wall='w1';p.content='c5';p.status='on';p.unsch=false});
-/* [MOCK DATA] 데모 비디오월 추가 시드 — 송출 상태(송출 중·예약·종료·미송출)가 골고루 나오도록.
+/* [MOCK DATA] 데모 비디오월 추가 시드 — 송출 상태(송출 중·종료·미송출)가 골고루 나오도록.
    특수 데모 매장(잠실/강남/인천공항1/홍대)을 제외한 매장의 화면 4개씩을 묶는다.
    broadcast/sd/ed/stime/etime = 편성(송출) 상태·기간·시간. TODO(API): WALLS 는 서버 조회(GET)로 대체. */
 const WALL_SEED=[
  {broadcast:true, sd:'2026-08-13', ed:null,         stime:'10:00', etime:'22:00'},
  {broadcast:true, sd:'2026-08-13', ed:'2026-12-31', stime:'08:00', etime:'20:00'},
- {broadcast:true, sd:'2026-09-01', ed:null,         stime:'09:00', etime:'18:00'}, /* 예약(시작 전) */
+ {broadcast:false,sd:'2026-09-01', ed:null,         stime:'09:00', etime:'18:00'}, /* 미송출 (시작일 미도래 — 예약 송출 없음, [송출하기] 시 오늘부터) */
  {broadcast:true, sd:'2026-03-01', ed:'2026-05-31', stime:'09:00', etime:'21:00'}, /* 종료(기간 지남) */
  {broadcast:false,sd:'2026-08-13', ed:null,         stime:'09:00', etime:'16:00'}, /* 미송출 */
 ];
@@ -146,16 +146,15 @@ const WALL_SEED=[
  }
 })();
 /* 비디오월 송출 상태 — 편성일정(progStatus)과 동일 모델: broadcast=false면 '-'(미송출),
-   아니면 편성 기간(sd~ed) 기준으로 예약(시작 전)/종료(기간 지남)/송출 중 판정 */
+   아니면 종료일이 지났으면 종료, 그 외 송출 중. 예약 상태는 없다 — [송출하기]를 누른 순간부터 송출(confirmStartNow) */
 function wallStatus(w){
  if(!w.broadcast)return{k:'draft',l:'-',c:''};
  if(w.ed&&w.ed<PROG_NOW)return{k:'ended',l:'종료',c:'badge-gray'};
- if(w.sd&&w.sd>PROG_NOW)return{k:'scheduled',l:'예약',c:'badge-green'};
  return{k:'live',l:'송출 중',c:'badge-blue'};
 }
 const wallPeriodLabel=w=>w.sd?`${fmtDot(w.sd)} ~ ${w.ed?fmtDot(w.ed):'무기한'}`:'기간 미설정';
 const wallTimeLabel=w=>w.stime&&w.etime?`${w.stime} ~ ${w.etime}`:'시간 미설정';
-const WALL_FILTERS=[['all','전체'],['live','송출 중'],['scheduled','예약'],['ended','종료'],['draft','미송출']];
+const WALL_FILTERS=[['all','전체'],['live','송출 중'],['ended','종료'],['draft','미송출']];
 /* 레거시 균등 그리드 월 → 타일 모델(자유 배치·크기 혼합)로 이행 */
 WALLS.forEach(w=>{if(!w.tiles){w.gw=w.cols;w.gh=w.rows;w.tiles=w.cells.map((id,i)=>({ps:[id],x:i%w.cols,y:Math.floor(i/w.cols),w:1,h:1}));}});
 /* 데모: 잠실 미디어월은 화면별 콘텐츠 편성 사용 중 (일정은 월 단위 · 콘텐츠는 화면별) */
@@ -185,7 +184,7 @@ WALLS[0].cm={[WALLS[0].cells[0]]:'T:t1',[WALLS[0].cells[1]]:'L:c2',[WALLS[0].cel
  let o=0;const tiles=N.map((n,i)=>({x:i%2,y:Math.floor(i/2),w:1,h:1,ps:pool.slice(o,o+=n).map(p=>p.id)}));
  const cm={};tiles.forEach((t,i)=>t.ps.forEach(pid=>{cm[pid]=refs[i]}));
  pool.forEach(p=>{p.wall=id;});
- WALLS.push({id,name:'전국 가맹점 통합 미디어월',store:null,gw:2,gh:2,rows:2,cols:2,tiles,cells:tiles.flatMap(t=>t.ps),content:'c5',schedN:2,orient:'가로형',broadcast:true,sd:'2026-09-01',ed:null,stime:'09:00',etime:'23:00',cm});
+ WALLS.push({id,name:'전국 가맹점 통합 미디어월',store:null,gw:2,gh:2,rows:2,cols:2,tiles,cells:tiles.flatMap(t=>t.ps),content:'c5',schedN:2,orient:'가로형',broadcast:true,sd:'2026-08-13',ed:null,stime:'09:00',etime:'23:00',cm});
 })();
 /* 영역별 표시 콘텐츠: 영역에 연결된 화면들은 같은 콘텐츠(w.cm) — 첫 화면 기준으로 읽고, 없으면 월 공통 콘텐츠 */
 const wallTileRef=(w,t)=>{const pid=t.ps&&t.ps[0];return (w.cm&&pid&&w.cm[pid])||w.content;};
@@ -1029,7 +1028,7 @@ function logHistory(p){
   let m=8*60+Math.floor(rng()*30);
   add(m,'state','온라인 상태로 전환');m+=2;
   let c=C();add(m,'broadcast',`‘${c}’ 송출 시작`);
-  if(rng()<0.6){m+=15+Math.floor(rng()*25);add(m,'schedule',`관리자 ${A()} - ‘${S()}’ 일정 송출 예약`);}
+  if(rng()<0.6){m+=15+Math.floor(rng()*25);add(m,'schedule',`관리자 ${A()} - ‘${S()}’ 일정 송출 시작`);}
   const cycles=1+Math.floor(rng()*3);
   for(let i=0;i<cycles;i++){m+=40+Math.floor(rng()*110);add(m,'broadcast',`‘${c}’ 송출 종료`);m+=1;c=C();add(m,'broadcast',`‘${c}’ 송출 시작`);}
   if(rng()<0.4){m+=18+Math.floor(rng()*35);add(m,'broadcast',`‘${c}’ 송출 실패`);m+=2;add(m,'state','오프라인 상태로 전환');m+=3;add(m,'state','온라인 상태로 전환');m+=1;add(m,'broadcast',`‘${c}’ 송출 시작`);}
@@ -1428,13 +1427,16 @@ function disbandWall(w){
 function wallMoreMenu(anchor,w,opts={}){
  if(!w)return;
  const after=opts.after||(()=>{}), onNav=opts.onNav||(()=>{});
- /* 상태별 송출 액션: 미송출→송출하기 / 예약·송출 중→송출 중단 / 종료→없음(일정 편집으로 기간 수정 후 재송출) */
+ /* 상태별 송출 액션: 미송출→송출하기 / 송출 중→송출 중단 / 종료→없음(일정 편집으로 기간 수정 후 재송출) */
  const st=wallStatus(w);
  const sendItem=st.k==='draft'
   ?{label:'송출하기',icon:IC.live,onClick:()=>{
      if(w.ed&&w.ed<PROG_NOW){toast('편성 종료일이 지났어요. 일정 편집에서 편성 기간을 먼저 수정해주세요.',{err:true});return}
-     w.broadcast=true;if(!w.sd)w.sd=PROG_NOW;wallsRefresh();after();toast(`'${w.name}' 송출을 시작했어요.`);}}
-  :(st.k==='scheduled'||st.k==='live')
+     confirmStartNow(w.sd,()=>{
+      /* 시작일을 오늘로 당기면 월의 편성 블록(SCHED 'W:id')도 같이 맞춘다. TODO(API): 송출 API가 sd를 함께 갱신 */
+      if(!w.sd||w.sd>PROG_NOW){w.sd=PROG_NOW;SCHED.forEach(b=>{if(b.content==='W:'+w.id&&b.sd>PROG_NOW)b.sd=PROG_NOW});}
+      w.broadcast=true;wallsRefresh();after();toast(`'${w.name}' 송출을 시작했어요.`);});}}
+  :st.k==='live'
    ?{label:'송출 중단',icon:IC.liveoff,onClick:()=>{w.broadcast=false;wallsRefresh();after();toast(`'${w.name}' 송출을 중단했어요.`);}}
    :null;
  popMenu(anchor,[
@@ -1635,6 +1637,14 @@ function scopeLabel(sc){
 let PROGRAMS=[], progSeq=0, progQ='', progFilter='all', progSort='recent', progChecked=new Set();
 let curProg=null, pcalMode='week', pcalSelGid=null;
 const PROG_NOW='2026-08-13';
+/* 예약 송출 없음 — [송출하기]를 누른 순간 바로 송출된다. 편성 시작일이 오늘 이후면 시작일을 오늘로 당길지 확인한 뒤 onGo 실행.
+   비디오월(더보기·위저드)·편성표(더보기·편집기) 송출이 공통으로 쓴다. TODO(API): 서버도 sd>오늘인 송출 요청은 sd=오늘로 저장 */
+function confirmStartNow(sd,onGo){
+ if(!sd||sd<=PROG_NOW)return onGo();
+ confirmDialog({title:'오늘부터 송출할까요?',desc:`편성 시작일(${fmtDot(sd)})이 아직 오지 않았어요. 송출하기를 누르면 바로 송출되므로 시작일이 오늘(${fmtDot(PROG_NOW)})로 바뀌어요.`,confirmText:'오늘부터 송출',onConfirm:onGo});
+}
+/* 편성표 시작일(가장 이른 블록 sd)이 오늘 이후면 그 블록들의 시작일을 오늘로 당긴다 — 이후 시작하는 다른 블록은 그대로 */
+function progStartToday(p){const pr=progPeriod(p);if(pr&&pr.sd>PROG_NOW)(p.blocks||[]).forEach(b=>{if(b.sd===pr.sd)b.sd=PROG_NOW});}
 const REPEAT_N=['월','화','수','목','금','토','일'];
 function mkBlock(o){return Object.assign({id:'pb'+(schedSeq++),gid:'g'+(schedSeq),day:0,s:9,e:11,content:null,type:'normal',sd:PROG_NOW,ed:null},o);}
 function mkProgram(o){return Object.assign({id:'prog'+(progSeq++),name:'',active:true,broadcast:false,scopes:[],blocks:[]},o);}
@@ -1643,11 +1653,11 @@ const progItemCount=p=>new Set((p.blocks||[]).map(b=>b.gid)).size;
 function progPeriod(p){if(!p.blocks||!p.blocks.length)return null;let sd=null,ed=null,open=false;
  p.blocks.forEach(b=>{if(!sd||b.sd<sd)sd=b.sd;if(!b.ed)open=true;else if(!ed||b.ed>ed)ed=b.ed;});return{sd,ed:open?null:ed};}
 /* 상태 = 송출하기(broadcast) 실행 여부 + 편성 기간
-   · 미송출(저장만) → '-'  · 시작일 전 → 예약  · 기간 종료 → 종료  · 그 외 → 송출 중 */
+   · 미송출(저장만) → '-'  · 기간 종료 → 종료  · 그 외 → 송출 중 (예약 상태 없음 — 송출하기 시점부터 송출) */
 function progStatus(p){
  if(!p.broadcast)return{k:'draft',l:'-',c:''};
  const pr=progPeriod(p);
- if(pr){if(pr.ed&&pr.ed<PROG_NOW)return{k:'ended',l:'종료',c:'badge-gray'};if(pr.sd>PROG_NOW)return{k:'scheduled',l:'예약',c:'badge-green'};}
+ if(pr&&pr.ed&&pr.ed<PROG_NOW)return{k:'ended',l:'종료',c:'badge-gray'};
  return{k:'live',l:'송출 중',c:'badge-blue'};
 }
 function progScopeSummary(p){
@@ -1673,7 +1683,7 @@ function seedPrograms(){
   P('여름 시즌 프로모션',st(gan),std('2026-08-13','2026-08-31'),{broadcast:true}),          /* 송출 중 */
   P('신제품 런칭 캠페인',[{type:'all'}],std('2026-08-13',null),{broadcast:true}),           /* 송출 중 (무기한) */
   P('주말 브런치 편성',jam?[{type:'store',id:jam}]:st(null),[...bl('c2',9,12,ALL,'2026-08-13',null),...bl('c6',12,18,WE,'2026-08-13',null)],{broadcast:true}), /* 송출 중 (무기한) */
-  P('신규 오픈 편성',hong?[{type:'store',id:hong}]:st(null),std('2026-08-20','2026-09-30'),{broadcast:true}), /* 예약 (시작일 미도래) */
+  P('신규 오픈 편성',hong?[{type:'store',id:hong}]:st(null),std('2026-08-20','2026-09-30')),               /* - (미송출 · 시작일 미도래 → 송출하기 시 오늘부터) */
   P('심야 절전 안내',[],[...bl('c4',22,23.5,ALL,'2026-08-13',null)]),                        /* - (미송출 · 대상 미지정) */
   P('봄 시즌 기획전',st(gan),std('2026-03-01','2026-05-31'),{broadcast:true}),               /* 종료 */
   P('상시 브랜드 루프',st(gan),std('2026-01-01',null)),                                      /* - (미송출 · 대상은 지정됨) */
@@ -1690,7 +1700,7 @@ function openSchedule(targets,wallName){
  }else if(typeof showPage==='function'){showPage('schedule');}
 }
 /* ═══════════ 편성표 목록 (앱 셸 페이지) ═══════════ */
-const PROG_FILTERS=[['all','전체'],['live','송출 중'],['scheduled','예약'],['ended','종료'],['draft','미송출']];
+const PROG_FILTERS=[['all','전체'],['live','송출 중'],['ended','종료'],['draft','미송출']];
 function renderSchedulePage(root){
  seedPrograms();progChecked.clear();
  root.innerHTML=`
@@ -1845,14 +1855,14 @@ function progRowMenu(anchor,p){
  popMenu(anchor,[
   {label:'편집',icon:IC.edit,onClick:()=>openProgramEditor(p)},
   {label:'복사',icon:IC.copy,onClick:()=>{const n=mkProgram({name:(p.name||'편성표')+' 복사',broadcast:false,scopes:p.scopes.map(x=>({...x})),blocks:p.blocks.map(b=>({...b,id:'pb'+(schedSeq++)}))});PROGRAMS.splice(PROGRAMS.indexOf(p)+1,0,n);drawProgFilters();drawProgList();toast('편성표를 복사했어요. (미송출 상태)');}},
-  /* 상태별 송출 액션: 미송출→송출하기 / 예약·송출 중→송출 중단 / 종료→없음(편집으로 기간 수정 후 재송출) */
+  /* 상태별 송출 액션: 미송출→송출하기 / 송출 중→송출 중단 / 종료→없음(편집으로 기간 수정 후 재송출) */
   ...(()=>{const st=progStatus(p);
    if(st.k==='draft')return[{label:'송출하기',icon:IC.live,onClick:()=>{
      if(!p.blocks||!p.blocks.length){toast('송출하려면 일정을 한 개 이상 등록해주세요.',{err:true});return}
      if(!progUnique(p).length){toast('송출할 화면(대상)을 먼저 지정해주세요.',{err:true});return}
      const pr=progPeriod(p);if(pr&&pr.ed&&pr.ed<PROG_NOW){toast('편성 종료일이 지났어요. 편집에서 편성 기간을 먼저 수정해주세요.',{err:true});return}
-     wxLocPreflight(p,()=>{p.broadcast=true;drawProgFilters();drawProgList();toast(`'${p.name||'편성표'}' 송출을 시작했어요.`);});}}];
-   if(st.k==='scheduled'||st.k==='live')return[{label:'송출 중단',icon:IC.liveoff,onClick:()=>{p.broadcast=false;drawProgFilters();drawProgList();toast(`'${p.name||'편성표'}' 송출을 중단했어요.`);}}];
+     confirmStartNow(pr&&pr.sd,()=>wxLocPreflight(p,()=>{progStartToday(p);p.broadcast=true;drawProgFilters();drawProgList();toast(`'${p.name||'편성표'}' 송출을 시작했어요.`);}));}}];
+   if(st.k==='live')return[{label:'송출 중단',icon:IC.liveoff,onClick:()=>{p.broadcast=false;drawProgFilters();drawProgList();toast(`'${p.name||'편성표'}' 송출을 중단했어요.`);}}];
    return[];})(),
   'sep',
   {label:'삭제',icon:IC.trash,danger:true,onClick:()=>confirmDialog({title:`'${p.name||'편성표'}'을(를) 삭제할까요?`,desc:'삭제한 편성표는 복구할 수 없어요. 송출 중이면 즉시 중단돼요.',confirmText:'삭제',danger:true,onConfirm:()=>{const i=PROGRAMS.indexOf(p);PROGRAMS.splice(i,1);progChecked.delete(p.id);drawProgFilters();drawProgList();toast('편성표를 삭제했어요.',{action:'실행 취소',onAction:()=>{PROGRAMS.splice(Math.min(i,PROGRAMS.length),0,p);drawProgFilters();drawProgList();}});}})},
@@ -1863,8 +1873,8 @@ function updateProgBulk(){
  bar.innerHTML=`<b>${fmt(n)}개</b> 선택됨
   <button class="btn" id="pb-stop">송출 중단</button>
   <button class="btn danger-t" id="pb-del">삭제</button><button class="close icon-btn" id="pb-x" aria-label="선택 해제">${IC.x}</button>`;
- /* 송출 중단은 예약·송출 중만 대상 (미송출·종료는 제외 — 상태 정책과 일치) */
- bar.querySelector('#pb-stop').onclick=()=>{const t=[...progChecked].map(id=>PROGRAMS.find(x=>x.id===id)).filter(p=>p&&(progStatus(p).k==='scheduled'||progStatus(p).k==='live'));t.forEach(p=>p.broadcast=false);drawProgFilters();drawProgList();toast(t.length?`${fmt(t.length)}개 편성표의 송출을 중단했어요.`:'송출 중이거나 예약된 편성표가 없어요.');};
+ /* 송출 중단은 송출 중만 대상 (미송출·종료는 제외 — 상태 정책과 일치) */
+ bar.querySelector('#pb-stop').onclick=()=>{const t=[...progChecked].map(id=>PROGRAMS.find(x=>x.id===id)).filter(p=>p&&progStatus(p).k==='live');t.forEach(p=>p.broadcast=false);drawProgFilters();drawProgList();toast(t.length?`${fmt(t.length)}개 편성표의 송출을 중단했어요.`:'송출 중인 편성표가 없어요.');};
  bar.querySelector('#pb-del').onclick=()=>confirmDialog({title:`선택한 편성표 ${fmt(n)}개를 삭제할까요?`,desc:'삭제한 편성표는 복구할 수 없어요. 송출 중이면 즉시 중단돼요.',confirmText:'삭제',danger:true,onConfirm:()=>{const c=n;PROGRAMS=PROGRAMS.filter(p=>!progChecked.has(p.id));progChecked.clear();drawProgFilters();drawProgList();toast(`${fmt(c)}개 편성표를 삭제했어요.`);}});
  bar.querySelector('#pb-x').onclick=()=>{progChecked.clear();drawProgList();};
 }
@@ -2020,7 +2030,7 @@ function requireProgName(){const inp=$('#prog-name');inp.focus();inp.select();in
    progSnapshot()이 서버로 보낼 payload(편성표 1건) 형태다. 지금은 PROGRAMS 배열에 반영. */
 function commitProgram(broadcast){
  const clean=progSnapshot();
- if(broadcast)clean.broadcast=true; /* 송출하기 실행 → 상태가 송출 중/예약/종료로 전환 */
+ if(broadcast)clean.broadcast=true; /* 송출하기 실행 → 송출 중 (시작일은 confirmStartNow에서 오늘 이전으로 맞춰짐) */
  else{/* 저장(미송출 방향): 종료였던 편성표를 유효 기간으로 수정하면 미송출로 전환 (그 외에는 기존 상태 유지) */
   const wasEnded=!curProg._isNew&&curProg._orig&&progStatus(curProg._orig).k==='ended';
   const pr=progPeriod(clean);const newEnded=pr&&pr.ed&&pr.ed<PROG_NOW;
@@ -2042,7 +2052,7 @@ function saveProgram(broadcast){
   {width:'440px',onMount:ov=>{ov.querySelector('#prog-nt-pick').onclick=()=>{ov.remove();openScopePicker({scopes:curProg.scopes,onChange:renderProgTargets});};}});
   return;
  }
- if(broadcast)return wxLocPreflight(curProg,()=>commitProgram(true));
+ if(broadcast)return confirmStartNow(progPeriod(curProg)?.sd,()=>wxLocPreflight(curProg,()=>{progStartToday(curProg);commitProgram(true);}));
  commitProgram(broadcast);
 }
 /* 날씨 위젯 송출 사전 확인 — 날씨 위젯이 든 콘텐츠(템플릿)를 위치 미설정 화면에 송출하려 하면 안내 모달을 띄운다.
@@ -2710,7 +2720,7 @@ function openWallWizard(existing,opts={}){
   }
  };
  ov.querySelector('#wz-prev').onclick=()=>{if(step===3){step=2;}else{step=1;}draw()};
- /* 저장/송출 공용 커밋 — broadcast=false: 비디오월 저장(미송출) / true: 송출하기(예약·송출 중) */
+ /* 저장/송출 공용 커밋 — broadcast=false: 비디오월 저장(미송출) / true: 송출하기(즉시 송출 중) */
  const commit=broadcast=>{
   syncAreaCm();
   const placed=tiles.filter(t=>t.ps.length);
@@ -2725,6 +2735,8 @@ function openWallWizard(existing,opts={}){
    if(!an){toast('송출하려면 영역에 콘텐츠·일정을 먼저 지정해주세요.',{err:true});return}
    /* 종료된 편성 기간 그대로는 송출 불가 — 먼저 일정에서 기간을 수정해야 함 */
    if(endedPeriod){toast('편성 종료일이 지났어요. 편성 기간을 현재·미래로 수정한 뒤 송출해주세요.',{err:true});return}
+   /* 예약 송출 없음 — 시작일이 오늘 이후면 오늘로 당길지 확인 후 다시 커밋 */
+   if(scPd.sd&&scPd.sd>PROG_NOW){confirmStartNow(scPd.sd,()=>{scPd.sd=PROG_NOW;commit(true);});return}
   }
   /* 종료 상태에서 진입했다면(편성 기간 수정 후 저장) → 미송출로 전환 */
   const wasEnded=existing&&!!existing.broadcast&&!!existing.ed&&existing.ed<PROG_NOW;
@@ -2957,7 +2969,7 @@ function renderWallsPage(root){
   const host=root.querySelector(wallsView==='grid'?'#vw-grid':'#vw-list');
   if(host){
    __wallsViewsSeen.add(wallsView);
-   host.innerHTML=wallsView==='grid'?window.LoadUX.skelCards(6,'16/10'):`<div class="ptable-wrap"><table class="grid"><tbody>${window.LoadUX.skelRows(5,[0,40,34,26,34,28,24,0])}</tbody></table>`;
+   host.innerHTML=wallsView==='grid'?window.LoadUX.skelCards(6,'16/10'):`<div class="ptable-wrap"><table class="grid"><tbody>${window.LoadUX.skelRows(5,[0,40,14,26,34,28,24,0])}</tbody></table>`;
    setTimeout(()=>{if(document.contains(host))renderWallsPage(root);},window.LoadUX.PAGE_MS);
    return;
   }
@@ -2987,15 +2999,15 @@ function renderWallsPage(root){
  if(list){
   list.innerHTML=arr.length?`<div class="ptable-wrap"><table class="grid"><thead><tr>
     <th style="width:38px"><span class="checkbox ${arr.every(w=>wallsChecked.has(w.id))?'on':''}" id="vw-all" role="checkbox" aria-label="전체 선택" tabindex="0">${IC.check}</span></th>
-    <th>이름</th><th>매장</th><th>구성</th><th style="width:230px">기간</th><th style="width:150px">시간</th><th style="width:110px">상태</th><th style="width:44px"></th>
+    <th>이름</th><th style="width:120px">연결 화면</th><th>구성</th><th style="width:230px">기간</th><th style="width:150px">시간</th><th style="width:110px">상태</th><th style="width:44px"></th>
    </tr></thead><tbody>
    ${arr.map(w=>{
     const st=wallStatus(w);
     return `<tr class="${wallsChecked.has(w.id)?'checked':''}" data-vw="${w.id}" style="cursor:pointer">
      <td><span class="checkbox ${wallsChecked.has(w.id)?'on':''}" data-vwc="${w.id}" role="checkbox" aria-label="${w.name} 선택">${IC.check}</span></td>
      <td><b>${w.name}</b></td>
-     <td>${wallStoreLabel(w,true)}</td>
-     <td><span class="badge badge-gray">${(w.gw||w.cols)}×${(w.gh||w.rows)}</span> <span class="num" style="color:var(--text-3)">화면 ${w.cells.length}개 · ${w.orient||'가로형'}</span></td>
+     <td class="num">${fmt(w.cells.length)}개</td>
+     <td><span class="badge badge-gray">${(w.gw||w.cols)}×${(w.gh||w.rows)}</span> <span style="color:var(--text-3)">${w.orient||'가로형'}</span></td>
      <td class="num prog-mut">${wallPeriodLabel(w)}</td>
      <td class="num prog-mut">${wallTimeLabel(w)}</td>
      <td>${st.k==='draft'?'<span class="prog-status-dash">-</span>':`<span class="badge ${st.c}">${st.l}</span>`}</td>

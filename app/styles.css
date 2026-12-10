@@ -1593,7 +1593,6 @@ table.grid tr.checked td{background:var(--blue-50)}
 .panel-row .dot{width:7px;height:7px;border-radius:50%}
 .panel-row .st.on-air{color:var(--green)}.panel-row .st.on-air .dot{background:var(--green)}
 .panel-row .st.off{color:var(--text-3)}.panel-row .st.off .dot{background:var(--text-3)}
-.radio-row{display:flex;gap:10px;margin-top:6px}
 .radio-opt{flex:1;border:1.5px solid var(--border);border-radius:var(--r-md);padding:12px 12px;cursor:pointer;font-size:13px;font-weight:600;display:flex;gap:8px;align-items:center;transition:all .12s}
 .radio-opt.on{border-color:var(--blue);background:var(--blue-50);color:var(--blue)}
 .radio-opt .radio{width:17px;height:17px;border-radius:50%;border:1.5px solid var(--border-2);position:relative;flex:none}

@@ -2895,22 +2895,14 @@ const PANELS=[
  {id:'pn3',name:'2층 홀 안내',sub:'43" 가로형 · 홀',on:true,loc:null},
  {id:'pn4',name:'테이크아웃 존',sub:'32" 가로형 · 입구',on:false,loc:'서울 강남구 역삼동'},
 ];
+/* 송출하기 — 예약 송출 없이 누른 순간 바로 송출(편성 예약 옵션 제거). TODO(API): 즉시 송출 API 호출 */
 function openBroadcast(){
  if(!objects.length&&!splitLayout){toast('먼저 콘텐츠를 추가해 주세요.',{err:true});return}
- let sel=new Set(PANELS.filter(p=>p.on).map(p=>p.id));let when='now';
+ let sel=new Set(PANELS.filter(p=>p.on).map(p=>p.id));
  const ov=openModal(`
   <div class="modal-head"><div><h2>송출하기</h2><div class="sub">'${CONTENT_NAME()}'을 표시할 화면을 선택하세요.</div></div><button class="icon-btn" data-close aria-label="닫기">${IC.x}</button></div>
   <div class="modal-body" id="bc-body">
    <div id="bc-panels"></div>
-   <div class="f-row" style="margin-top:16px"><label>송출 시점</label>
-    <div class="radio-row">
-     <button class="radio-opt on" data-when="now"><span class="radio"></span>지금 바로</button>
-     <button class="radio-opt" data-when="later"><span class="radio"></span>편성 예약</button>
-    </div>
-    <div id="bc-sched" hidden style="display:flex;gap:8px;margin-top:10px">
-     <input type="date" class="input input-sm" value="2026-07-05" style="flex:1"><input type="time" class="input input-sm" value="09:00" style="flex:1">
-    </div>
-   </div>
   </div>
   <div class="modal-foot"><span class="grow"></span><button class="btn" data-close>취소</button><button class="btn btn-primary" id="bc-go"></button></div>
  `,{width:'480px'});
@@ -2924,15 +2916,14 @@ function openBroadcast(){
     <span style="text-align:left"><b>${p.name}</b><span class="sub">${p.sub}${hasWx?` · ${p.loc?`날씨 ${p.loc}`:'<span class="bc-noloc">위치 미설정</span>'}`:''}</span></span>
     <span class="st ${p.on?'on-air':'off'}"><span class="dot"></span>${p.on?'온라인':'오프라인'}</span></button>`).join('');
   ov.querySelectorAll('[data-bp]').forEach(b=>{if(b.disabled)return;b.onclick=()=>{const id=b.dataset.bp;sel.has(id)?sel.delete(id):sel.add(id);draw()}});
-  ov.querySelector('#bc-go').textContent=when==='now'?`${sel.size}개 화면에 송출`:`${sel.size}개 화면에 예약`;
+  ov.querySelector('#bc-go').textContent=`${sel.size}개 화면에 송출`;
   ov.querySelector('#bc-go').disabled=!sel.size;
  };
- ov.querySelectorAll('[data-when]').forEach(b=>b.onclick=()=>{when=b.dataset.when;ov.querySelectorAll('[data-when]').forEach(x=>x.classList.toggle('on',x===b));ov.querySelector('#bc-sched').hidden=when!=='later';draw()});
  ov.querySelector('#bc-go').onclick=()=>{
   const n=sel.size;
   ov.querySelector('.modal').innerHTML=`<div class="send-success"><span class="ck"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 5 5 10-11"/></svg></span>
-   <h3>${when==='now'?'송출을 시작했어요':'편성 예약을 완료했어요'}</h3>
-   <p>'${CONTENT_NAME()}'이 ${n}개 화면에 ${when==='now'?'지금 표시되고 있어요.':'7월 5일 09:00부터 표시돼요.'}<br>상품 가격·품절 상태가 바뀌면 <b>재송출 없이 자동 반영</b>돼요.</p></div>
+   <h3>송출을 시작했어요</h3>
+   <p>'${CONTENT_NAME()}'이 ${n}개 화면에 지금 표시되고 있어요.<br>상품 가격·품절 상태가 바뀌면 <b>재송출 없이 자동 반영</b>돼요.</p></div>
    <div class="modal-foot"><span class="grow"></span><button class="btn" data-close>닫기</button><button class="btn btn-primary" data-close id="bc-done">확인</button></div>`;
   ov.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>ov.remove());
   toast(`${n}개 화면에 송출했어요.`);
