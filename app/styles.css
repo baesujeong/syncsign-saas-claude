@@ -2832,6 +2832,7 @@ button.scope-chev-btn:hover{background:var(--border);color:var(--text-2)}
 .scope-region-h>b{flex:1;min-width:0}
 .scope-item-tx span{font-size:13px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .scope-panel-nm{flex:1;min-width:0;font-size:13px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scope-panel-sub{flex:none;max-width:45%;font-size:13px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis} /* 검색 결과 '화면' 섹션: 소속 매장 */
 .scope-region-meta,.scope-cnt{flex:none;font-size:13px;color:var(--text-3);font-variant-numeric:tabular-nums}
 .scope-cnt{min-width:44px;text-align:right}
 .scope-cnt b{font-weight:600;color:var(--text)}
@@ -2845,6 +2846,7 @@ button.scope-chev-btn:hover{background:var(--border);color:var(--text-2)}
 .scope-more-btn:hover{background:rgba(16,24,40,.04)}
 .scope-empty{padding:40px 16px;text-align:center;font-size:13px;color:var(--text-3)}
 /* 검색 결과 요약 + '이 페이지' / '검색 결과 전체' 선택 */
+.scope-qtypes{display:flex;flex-wrap:wrap;gap:6px;padding:4px 8px 10px} /* 검색 결과 유형 칩 — 결과 유형이 2개 이상일 때만 */
 .scope-qbar{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 4px 4px 8px}
 .scope-qbar-tx{flex:1;font-size:13px;color:var(--text-3)}
 .scope-qbar-tx b{font-weight:600;color:var(--text-2)}

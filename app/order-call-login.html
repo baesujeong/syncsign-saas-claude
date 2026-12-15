@@ -28,6 +28,8 @@
   · 재호출:     POST /order-call/numbers/:id/recall → 위와 같음. 같은 레코드를 갱신(새 번호 생성 안 함). 호출 중이면 409
   · 픽업 완료:  POST /order-call/numbers/:id/pickup → status=picked, 호출 중이었다면 화면에서 즉시 내림
   · 삭제:       DELETE /order-call/numbers/:id (준비중만)
+  · 전체 삭제:  목록 헤더 [전체 삭제] — 준비중 전체 / 준비 완료(호출 중·호출 종료) 전체. 확인창 없이 즉시 실행 + 토스트 [되돌리기].
+                일괄 삭제 API 필요(예: DELETE /order-call/stores/:id/numbers?list=waiting|ready). 호출 중 번호는 매장 화면에서 즉시 내림
   · 60초 송출 종료는 서버(또는 디스플레이)가 calledAt 기준으로 처리한다. 이 페이지는 calledAt으로 남은 시간을 계산해 보여주기만 한다.
     서버 시각과 PC 시각 차이를 막으려면 응답의 serverNow로 오프셋을 보정할 것(ocNow).
 -->
@@ -103,6 +105,10 @@ body.ocl.oc-on{height:100vh;overflow:hidden}
 .oc-col-head{display:flex;align-items:center;gap:8px;height:64px;padding:0 20px;border-bottom:1px solid var(--border);flex:none}
 .oc-col-head h2{margin:0;font-size:20px;font-weight:700;color:var(--text)}
 .oc-col-head .n{font-size:20px;font-weight:700;color:var(--blue);font-variant-numeric:tabular-nums}
+/* 목록 헤더 오른쪽 [전체 삭제] — 회색 채움 보조 버튼(목록이 비었거나 처리 중이면 비활성) */
+.oc-clear{margin-left:auto;height:36px;padding:0 14px;border-radius:var(--r-md);background:var(--bg);color:var(--text-2);font-size:13px;font-weight:600;white-space:nowrap;transition:background .15s,color .15s}
+.oc-clear:hover:not(:disabled){background:#E9EDF3;color:var(--text)}
+.oc-clear:disabled{opacity:.45;cursor:not-allowed}
 .oc-reg{padding:24px 20px}
 .oc-reg .input{width:100%;height:56px;padding:0 16px;font-size:20px;font-weight:700}
 .oc-reg .input::placeholder{font-size:15px;font-weight:400}
@@ -482,9 +488,9 @@ function renderApp(s){
      <button class="btn btn-primary" id="oc-add" type="submit">등록</button>
      <div class="ferr" id="oc-err" role="alert" hidden></div>
     </form></section>
-   <section class="oc-col list" aria-labelledby="oc-h-wait"><div class="oc-col-head"><h2 id="oc-h-wait">준비중</h2><span class="n" id="oc-n-wait"></span></div>
+   <section class="oc-col list" aria-labelledby="oc-h-wait"><div class="oc-col-head"><h2 id="oc-h-wait">준비중</h2><span class="n" id="oc-n-wait"></span><button class="oc-clear" type="button" data-clear="wait" disabled>전체 삭제</button></div>
     <ul class="oc-list" id="oc-wait" aria-live="polite"></ul></section>
-   <section class="oc-col list" aria-labelledby="oc-h-ready"><div class="oc-col-head"><h2 id="oc-h-ready">준비 완료</h2><span class="n" id="oc-n-ready"></span></div>
+   <section class="oc-col list" aria-labelledby="oc-h-ready"><div class="oc-col-head"><h2 id="oc-h-ready">준비 완료</h2><span class="n" id="oc-n-ready"></span><button class="oc-clear" type="button" data-clear="ready" disabled>전체 삭제</button></div>
     <ul class="oc-list" id="oc-ready"></ul></section>
   </main></div>`;
  $('#ocl-switch').onclick=()=>{q='';renderStores();};
@@ -496,6 +502,7 @@ function renderApp(s){
  /* 목록 버튼은 위임으로 처리(다시 그려도 바인딩 유지) */
  const onList=e=>{const b=e.target.closest('button[data-act]');if(b)ocAct(b.dataset.act,b.closest('[data-id]').dataset.id);};
  $('#oc-wait').onclick=onList;$('#oc-ready').onclick=onList;
+ document.querySelectorAll('[data-clear]').forEach(b=>b.onclick=()=>ocClearAll(b.dataset.clear));
  drawBoard();
  inp.focus();
  const st=oc;
@@ -521,6 +528,7 @@ function drawBoard(){
   const ph=err?`<li class="empty" role="alert"><b>번호 목록을 불러오지 못했어요</b><span>네트워크 상태를 확인하고 다시 시도해 주세요.</span><button class="btn btn-sm" type="button" id="oc-retry">다시 시도</button></li>`
    :`<li class="empty" aria-busy="true"><span class="spinner"></span></li>`;
   W.innerHTML=ph;Rd.innerHTML=err?'':ph;$('#oc-n-wait').textContent=$('#oc-n-ready').textContent='';
+  document.querySelectorAll('[data-clear]').forEach(b=>b.disabled=true);
   if(err)$('#oc-retry').onclick=()=>renderApp(oc.store);
   return;
  }
@@ -540,6 +548,10 @@ function drawBoard(){
   :`<li class="empty"><b>준비중인 번호가 없어요</b><span>주문 번호를 입력하고 등록해 주세요.</span></li>`;
  const ready=[...by.calling,...by.ended];
  $('#oc-n-ready').textContent=ready.length;
+ /* [전체 삭제]: 목록이 비었거나 그 목록에 처리 중인 번호가 있으면 비활성 */
+ const anyBusy=list=>list.some(it=>oc.pending.has(it.id));
+ $('[data-clear="wait"]').disabled=!by.waiting.length||anyBusy(by.waiting);
+ $('[data-clear="ready"]').disabled=!ready.length||anyBusy(ready);
  Rd.innerHTML=ready.length?ready.map(it=>{const live=ocState(it)==='calling';
   return `<li class="oc-row ${live?'calling':''}" data-id="${it.id}" aria-label="${esc(it.no)}번 ${live?'호출 중':'호출 종료'} · ${it.callCount}회 호출">
    <span class="oc-no">${esc(it.no)}</span>
@@ -612,6 +624,32 @@ async function ocAct(act,id){
   }else toast(act==='call'?`${esc(it.no)}번을 호출했어요.`:`${esc(it.no)}번을 다시 호출했어요.`);
  }catch(e){toast('처리하지 못했어요. 다시 시도해 주세요.',{err:true});}
  finally{if(oc===st){oc.pending.delete(id);oc.pendingAct=null;drawBoard();if(act!=='pick')ocFlash(id);}}
+}
+/* 목록 헤더 [전체 삭제] — 준비중 전체 / 준비 완료(호출 중·호출 종료) 전체. 확인창 없이 바로 삭제하고,
+   실수 대비 토스트 [되돌리기]로 복구한다(그 사이 같은 번호가 다시 등록됐으면 그 번호만 건너뜀). */
+const ocListItems=list=>Array.isArray(oc&&oc.items)?oc.items.filter(it=>{const k=ocState(it);return list==='wait'?k==='waiting':k==='calling'||k==='ended';}):[];
+async function ocClearAll(list){
+ if(!oc)return;
+ const btn=document.querySelector(`[data-clear="${list}"]`);
+ if(!btn||btn.disabled||btn.dataset.loading)return;   /* 처리 중 중복 클릭 방지 */
+ if(!ocListItems(list).length)return;
+ const name=list==='wait'?'준비중':'준비 완료';
+ btn.dataset.loading='1';btn.disabled=true;btn.innerHTML='<span class="spinner"></span>';
+ const st=oc;
+ try{
+  await apiMutate();                                  /* TODO(API): 일괄 삭제 — DELETE /order-call/stores/:id/numbers?list=waiting|ready */
+  if(oc!==st)return;
+  const removed=ocListItems(list);                    /* 요청 사이 바뀐 목록 기준으로 다시 계산 */
+  const ids=new Set(removed.map(it=>it.id));
+  oc.items=oc.items.filter(it=>!ids.has(it.id));ocSave();
+  toast(`${name} 번호 ${removed.length}개를 모두 삭제했어요.`,{action:'되돌리기',onAction:()=>{
+   if(oc!==st)return;
+   const back=removed.filter(it=>!oc.items.some(x=>x.no===it.no&&x.status!=='picked'));
+   oc.items.push(...back);ocSave();drawBoard();      /* TODO(API): 복구 API 필요(또는 지연 커밋) */
+   if(back.length<removed.length)toast(`이미 다시 등록된 번호 ${removed.length-back.length}개는 제외했어요.`,{err:true});
+  }});
+ }catch(e){toast('삭제하지 못했어요. 다시 시도해 주세요.',{err:true});}
+ finally{if(oc===st){delete btn.dataset.loading;btn.textContent='전체 삭제';drawBoard();}}
 }
 /* 새로고침: 보관된 세션이 있으면 주문호출 화면으로 바로 복귀 (번호 상태·남은 시간은 calledAt 기준으로 이어짐) */
 (()=>{let v=null;try{v=JSON.parse(sessionStorage.getItem(SESSION_KEY)||'null');}catch(e){}

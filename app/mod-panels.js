@@ -2092,12 +2092,13 @@ $('#cal-next')&&($('#cal-next').onclick=()=>toast('데모에서는 이번 주만
 $$('#cal-mode [data-calm]').forEach(b=>b.onclick=()=>{pcalMode=b.dataset.calm;renderProgCal();});
 /* 적용 대상 추가 — 듀얼 리스트 Modal. 선택 상태는 Modal 전체에서 유지되고 [선택 완료] 시에만 편성표에 반영된다.
    · 좌측(약 62%): 선택 가능한 전체 목록 — 전체/매장(지역→매장→화면)/그룹/미지정 탐색·검색·다중 선택
+     검색 범위: 매장명 · 화면명(2026-12-15 — 지역명·그룹명은 검색하지 않음). 일치 기준별 섹션 + 유형 칩(아래 searchHtml 주석 참고)
    · 우측(약 38%): 선택된 화면 — 매장별 그룹·접기/펼치기·개별/매장 단위 해제·선택 화면만 검색
    · 하단 고정 액션 바: 선택 화면 수 + [전체 해제] + [취소] + [선택 완료] — 선택 항목 칩 나열은 쓰지 않는다(대량 선택 대응)
    · 좌·우 목록과 개수는 같은 selSet을 보고 sync()로 함께 갱신된다. 두 영역은 높이가 같고 목록만 각각 스크롤된다. */
 function openScopePicker(state){
- let q='',qPage=1;
- const SEARCH_PAGE=30,REGION_STEP=40;
+ let q='',qPage=1,qPanelMore=0,qType='all';   /* qType: 검색 결과 유형 칩(all|store|panel) */
+ const SEARCH_PAGE=30,REGION_STEP=40,PANEL_STEP=30;
  const expRegions=new Set(), expUnits=new Set();           /* expUnits: 매장/그룹/미지정 펼침(key 기준) */
  const regionMore={};                                       /* 지역별로 더 보여준 매장 수 */
  /* 데이터 캐시 (편성 가능 화면만) — 화면 수천 개에서도 조회가 빠르도록 id→화면 Map 사용 */
@@ -2141,7 +2142,7 @@ function openScopePicker(state){
   <div class="scope-dual">
    <section class="scope-left" aria-label="선택 가능한 화면">
     <div class="sl-head"><b>화면 목록</b></div>
-    <div class="scope-searchbar"><div class="search-wrap">${IC.search}<input class="input input-sm" id="scope-q" placeholder="매장 · 지역 · 그룹 검색"></div></div>
+    <div class="scope-searchbar"><div class="search-wrap">${IC.search}<input class="input input-sm" id="scope-q" placeholder="매장 · 화면명 검색"></div></div>
     <div class="scope-scroll" id="scope-scroll"></div>
    </section>
    <section class="scope-right" aria-label="선택된 화면">
@@ -2154,7 +2155,7 @@ function openScopePicker(state){
  {width:'1080px',cls:'scope-modal',onMount:o=>{
   const scroll=o.querySelector('#scope-scroll'),foot=o.querySelector('#scope-foot');
   const qin=o.querySelector('#scope-q');
-  qin.oninput=()=>{q=qin.value.trim().toLowerCase();qPage=1;drawBody();};
+  qin.oninput=()=>{q=qin.value.trim().toLowerCase();qPage=1;qPanelMore=PANEL_STEP;qType='all';drawBody();scroll.scrollTop=0;};
   /* 매장·그룹·미지정 공용 행 — [펼침][체크(전체/일부/미선택)][이름·보조][개수] + 하위 화면(개별 ID 기준).
      lv = 계층 깊이(0: 최상위 · 1: 지역 안 매장). 하위 화면은 lv+1 로 들여쓴다(단계당 24px, CSS .lv*) */
   function unitRow(name,sub,key,panels,lv=0){
@@ -2175,23 +2176,55 @@ function openScopePicker(state){
    const exp=expRegions.has(id),lim=regionMore[id]||REGION_STEP,show=stores.slice(0,lim);
    return `<div class="scope-region"><button class="scope-region-h slv0" data-region="${id}" aria-expanded="${exp}"><span class="scope-chev-btn" aria-hidden="true"><span class="scope-chev ${exp?'exp':''}">${IC.chev}</span></span><span class="scope-ck-sp"></span><b>${name}</b><span class="scope-region-meta">${meta}</span></button>${exp?`<div class="scope-region-body">${show.map(storeRow).join('')}${stores.length>lim?`<button class="scope-more-btn" data-rmore="${id}">매장 ${fmt(Math.min(REGION_STEP,stores.length-lim))}곳 더 보기 <span>(남은 ${fmt(stores.length-lim)}곳)</span></button>`:''}</div>`:''}</div>`;
   }
-  /* 검색 결과(매장) — 지역 구분 없이 평면 목록 · 30곳씩 페이지. 일괄 선택은 '검색 결과 전체' 하나(텍스트 버튼) */
-  let searchUnits=[];
+  /* ── 검색 결과 — 검색 대상은 매장명 · 화면명 두 가지 ──
+     · 일치 기준별 섹션: [매장] 매장명 일치(보조 줄 지역명) → [화면] 화면명 일치(소속 매장 표시)
+     · 유형 칩 [전체 · 매장 · 화면 + 결과 개수] — 두 유형 모두 결과가 있을 때만 노출.
+       전체 탭은 섹션마다 5개 미리보기 + [○○ 결과 N개 모두 보기](해당 칩으로 이동), 유형 탭은 전체 목록(매장 30곳씩 페이지 · 화면 30개씩 더 보기)
+     · 매장 결과와 화면 결과에 같은 화면이 겹쳐도 선택은 화면 ID 하나(selSet) — 체크 상태가 함께 바뀐다
+     · 요약 '화면 N개'와 [결과 전체 선택]은 현재 탭에 보이는 결과의 고유 화면(중복 제외) 기준 */
+  const QTYPES=[['store','매장'],['panel','화면']],PREVIEW=5;
+  let qSelIds=[];
+  const panelHit=id=>{const p=PM.get(id),ck=selSet.has(id);return `<div class="scope-panel slv0 ${ck?'sel':''}" data-panel="${id}"><span class="scope-chev-sp"></span>${CK(ck)}<span class="dot ${p.status==='on'?'on':'off'}"></span><span class="scope-panel-nm">${hl(p.name,q)}</span><span class="scope-panel-sub">${escT(p.store?storeName(p.store):NO_STORE)}</span></div>`;};
   function searchHtml(){
-   const units=[];
-   if(UNASSIGNED.length&&'미지정'.includes(q))units.push({key:'unassigned:',name:'미지정',sub:'매장이 지정되지 않은 화면',ids:UNASSIGNED});
+   const R={store:[],panel:[]};
+   if(UNASSIGNED.length&&NO_STORE.includes(q))R.store.push({key:'unassigned:',name:NO_STORE,sub:'매장이 지정되지 않은 화면',ids:UNASSIGNED});
    const regionName=s=>(REGIONS.find(r=>r.id===s.region)||{name:NO_REGION}).name;
-   STORES.forEach(s=>{if(!storePanels(s.id).length)return;const rn=regionName(s);if(s.name.toLowerCase().includes(q)||rn.toLowerCase().includes(q))units.push({key:'store:'+s.id,name:s.name,sub:rn,ids:storePanels(s.id)});});
-   searchUnits=units;
-   if(!units.length)return '';
-   const pages=Math.max(1,Math.ceil(units.length/SEARCH_PAGE));if(qPage>pages)qPage=pages;
-   const page=units.slice((qPage-1)*SEARCH_PAGE,qPage*SEARCH_PAGE);
-   const allIds=units.flatMap(u=>u.ids),allFull=idsState(allIds)==='full';
-   return `<div class="scope-sec"><div class="scope-qbar">
-     <span class="scope-qbar-tx">매장 <b class="num">${fmt(units.length)}</b>곳 · 화면 <b class="num">${fmt(allIds.length)}</b>개</span>
-     <button type="button" class="scope-textbtn" data-qsel>${allFull?'검색 결과 전체 해제':'검색 결과 전체 선택'}</button></div>
-    ${page.map(u=>unitRow(u.name,u.sub,u.key,u.ids)).join('')}
-    ${pages>1?`<div class="scope-pager"><button class="icon-btn" data-qpg="-1" ${qPage<=1?'disabled':''} aria-label="이전 페이지">${IC.chev}</button><span class="num">${qPage} / ${pages}</span><button class="icon-btn" data-qpg="1" ${qPage>=pages?'disabled':''} aria-label="다음 페이지">${IC.chev}</button></div>`:''}</div>`;
+   STORES.forEach(s=>{if(storePanels(s.id).length&&s.name.toLowerCase().includes(q))R.store.push({key:'store:'+s.id,name:s.name,sub:regionName(s),ids:storePanels(s.id)});});
+   /* TODO(API): 화면 수가 많으면 화면명 검색은 서버 검색(q 파라미터)으로 전환 — 유형별 개수도 서버 응답으로 */
+   R.panel=ALL_IDS.filter(id=>PM.get(id).name.toLowerCase().includes(q));
+   const idsOf={store:()=>R.store.flatMap(u=>u.ids),panel:()=>R.panel};
+   const types=QTYPES.filter(([t])=>R[t].length);
+   if(!types.length){qSelIds=[];return '';}
+   if(qType!=='all'&&!R[qType].length)qType='all';
+   const single=types.length===1,cur=single?types[0][0]:qType,preview=cur==='all';
+   const shown=preview?types:types.filter(([t])=>t===cur);
+   qSelIds=[...new Set(shown.flatMap(([t])=>idsOf[t]()))];
+   const full=idsState(qSelIds)==='full',label=preview?'검색 결과':`${shown[0][1]} 결과`;
+   let h='';
+   if(!single)h+=`<div class="scope-qtypes" role="tablist" aria-label="검색 결과 유형">
+     <button type="button" class="chip ${preview?'on':''}" role="tab" aria-selected="${preview}" data-qtype="all">전체 <span class="cnt num">${fmt(types.reduce((n,[t])=>n+R[t].length,0))}</span></button>
+     ${types.map(([t,l])=>`<button type="button" class="chip ${cur===t?'on':''}" role="tab" aria-selected="${cur===t}" data-qtype="${t}">${l} <span class="cnt num">${fmt(R[t].length)}</span></button>`).join('')}</div>`;
+   h+=`<div class="scope-qbar"><span class="scope-qbar-tx">화면 <b class="num">${fmt(qSelIds.length)}</b>개${shown.length>1?' · 중복 제외':''}</span>
+     <button type="button" class="scope-textbtn" data-qsel>${label} 전체 ${full?'해제':'선택'}</button></div>`;
+   shown.forEach(([t,l])=>{
+    const list=R[t],n=list.length,cut=preview?list.slice(0,PREVIEW):list;
+    let body='';
+    if(t==='store'){
+     const row=u=>unitRow(hl(u.name,q),escT(u.sub),u.key,u.ids); /* 보조 줄(지역명)은 강조하지 않음 — 일치 기준은 매장명 */
+     if(preview||single&&n<=SEARCH_PAGE)body=cut.map(row).join('');
+     else{
+      const pages=Math.max(1,Math.ceil(n/SEARCH_PAGE));if(qPage>pages)qPage=pages;
+      body=list.slice((qPage-1)*SEARCH_PAGE,qPage*SEARCH_PAGE).map(row).join('')
+       +(pages>1?`<div class="scope-pager"><button class="icon-btn" data-qpg="-1" ${qPage<=1?'disabled':''} aria-label="이전 페이지">${IC.chev}</button><span class="num">${qPage} / ${pages}</span><button class="icon-btn" data-qpg="1" ${qPage>=pages?'disabled':''} aria-label="다음 페이지">${IC.chev}</button></div>`:'');
+     }
+    }
+    else{
+     const show=preview?cut:list.slice(0,qPanelMore||PANEL_STEP),rest=n-show.length;
+     body=show.map(panelHit).join('')+(!preview&&rest>0?`<button class="scope-more-btn" data-pmore>화면 ${fmt(Math.min(PANEL_STEP,rest))}개 더 보기 <span>(남은 ${fmt(rest)}개)</span></button>`:'');
+    }
+    h+=`<div class="scope-sec"><div class="scope-sec-h">${l} <span class="num">${fmt(n)}</span></div>${body}${preview&&n>PREVIEW?`<button class="scope-more-btn" data-qtype="${t}">${l} 결과 ${fmt(n)}개 모두 보기</button>`:''}</div>`;
+   });
+   return h;
   }
   function drawBody(){
    const prev=scroll.scrollTop;
@@ -2212,10 +2245,10 @@ function openScopePicker(state){
      return stores.length?regionBlock(region.id,region.name,stores,`매장 ${fmt(region.storeIds.length)} · 화면 ${fmt(regionPanels(region))}`):'';
     }).join('');
     if(storeInner.trim()) html+=`<div class="scope-sec"><div class="scope-sec-h">매장</div>${storeInner}</div>`;
+    /* 그룹 — 매장과 동일한 계층 구조(펼침·개별 화면·부분선택). 그룹명은 검색 대상이 아니므로 검색 중에는 숨김 */
+    const groups=GROUPS.filter(g=>groupPanels(g).length);
+    if(groups.length) html+=`<div class="scope-sec"><div class="scope-sec-h">그룹</div>${groups.map(g=>unitRow(g.name,'그룹에 속한 화면 전체','group:'+g.id,groupPanels(g))).join('')}</div>`;
    }
-   /* 그룹 — 매장과 동일한 계층 구조(펼침·개별 화면·부분선택) */
-   const groups=GROUPS.filter(g=>groupPanels(g).length&&(!q||g.name.toLowerCase().includes(q)));
-   if(groups.length) html+=`<div class="scope-sec"><div class="scope-sec-h">그룹</div>${groups.map(g=>unitRow(g.name,'그룹에 속한 화면 전체','group:'+g.id,groupPanels(g))).join('')}</div>`;
    if(!html.trim()) html=`<div class="scope-empty">검색 결과가 없어요</div>`;
    scroll.innerHTML=html; scroll.scrollTop=prev;
    drawCounts();
@@ -2285,7 +2318,9 @@ function openScopePicker(state){
    const ux=e.target.closest('[data-unitexp]'); if(ux){const k=ux.dataset.unitexp;expUnits.has(k)?expUnits.delete(k):expUnits.add(k);drawBody();return;}
    const rg=e.target.closest('[data-region]'); if(rg){const id=rg.dataset.region;expRegions.has(id)?expRegions.delete(id):expRegions.add(id);drawBody();return;}
    const rm=e.target.closest('[data-rmore]'); if(rm){const id=rm.dataset.rmore;regionMore[id]=(regionMore[id]||REGION_STEP)+REGION_STEP;drawBody();return;}
-   if(e.target.closest('[data-qsel]')){toggleIds(searchUnits.flatMap(u=>u.ids));sync();return;}
+   const qt=e.target.closest('[data-qtype]'); if(qt){qType=qt.dataset.qtype;qPage=1;qPanelMore=PANEL_STEP;drawBody();scroll.scrollTop=0;return;}
+   if(e.target.closest('[data-qsel]')){toggleIds(qSelIds);sync();return;}
+   if(e.target.closest('[data-pmore]')){qPanelMore=(qPanelMore||PANEL_STEP)+PANEL_STEP;drawBody();return;}
    const pg=e.target.closest('[data-qpg]'); if(pg){qPage+=+pg.dataset.qpg;drawBody();scroll.scrollTop=0;return;}
    const un=e.target.closest('[data-unit]'); if(un){toggleIds(panelsOfKey(un.dataset.unit));sync();return;}
    const pn=e.target.closest('[data-panel]'); if(pn){togglePanel(pn.dataset.panel);sync();return;}
