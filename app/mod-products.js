@@ -2672,7 +2672,7 @@ function wlmWorldHtml(){
    <div class="w-tabs">${tabs.map((l,i)=>`<span ${i===0?'data-w="tab0"':i===6?'data-w="tab"':''}>${l}</span>`).join('')}<u data-w="ul"></u></div>
    <div class="w-db" data-w="ov"><div class="w-dpv">신호 없음 · 2분 전</div><div class="w-card">${rows(3)}</div></div>
    <div class="w-db w-loc" data-w="loc">
-    <h4>화면 위치 설정</h4><p>날씨 위젯은 이 화면에 등록된 위치를 기준으로 정보를 표시합니다.</p>
+    <h4>화면 위치 설정</h4><p>날씨 위젯은 이 화면에 등록된 위치를 기준으로 정보가 표시돼요.</p>
     <div class="w-opt" data-w="o-store"><i class="rd"></i>매장 주소 사용</div>
     <div class="w-fl"><label>매장</label><div class="w-sel" data-w="ssel"><span>강남대로점</span></div><em data-w="addr">서울특별시 강남구 역삼동 100</em></div>
     <div class="w-opt" data-w="o-man"><i class="rd"></i>직접 입력</div>

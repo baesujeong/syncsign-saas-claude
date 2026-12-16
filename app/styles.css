@@ -3198,3 +3198,15 @@ button.scope-chev-btn:hover{background:var(--border);color:var(--text-2)}
 .cw-idle-name{margin-top:10px;font-size:14px;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cw-idle-meta{margin-top:2px;font-size:13px;color:var(--text-3)}
 .cw-idle-change{width:100%;margin-top:12px}
+/* ─── 화면 상세 Drawer · 설정 탭 — 화면 음량(위치 설정 아래) ─── */
+/* 섹션 구분: 드로어 좌우 끝까지 닿는 12px 회색 띠(.drawer-body 좌우 패딩 22px 상쇄) */
+.loc-tab .set-divider{height:12px;background:var(--bg);margin:24px -22px 26px}
+.vol-row{display:flex;align-items:center;gap:8px}
+.vol-row .ui-slider{flex:1}
+.vol-val-row{display:flex;justify-content:flex-end;margin-top:4px}
+.vol-val-row .slider-val{width:64px;height:32px;font-size:14px;font-weight:600;color:var(--text);border-color:var(--border-2);border-radius:var(--r-md)}
+.vol-mute{flex:none;width:28px;height:28px;margin-left:2px;border-radius:var(--r-sm);display:flex;align-items:center;justify-content:center;color:var(--text-2);transition:background .12s,color .12s}
+.vol-mute:hover{background:var(--sunken);color:var(--text)}
+.vol-mute:disabled{cursor:not-allowed;opacity:.5}
+.vol.is-muted .vol-mute{color:var(--red);background:var(--red-bg)}
+.vol.is-muted .slider-val{color:var(--text-3)}

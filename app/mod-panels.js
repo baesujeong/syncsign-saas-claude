@@ -1144,6 +1144,9 @@ function openStorePicker(list,after){
 }
 
 /* ═══════════ 화면 상세 드로어 ═══════════ */
+const VOL_IC={
+ on:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a9 9 0 0 1 0 14"/></svg>',
+ mute:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="m22 9-6 6M16 9l6 6"/></svg>'};
 function pushRecent(id){RECENT=[id,...RECENT.filter(x=>x!==id)].slice(0,10);}
 function openPanelDrawer(p,tab='overview'){
  pushRecent(p.id);renderRail();
@@ -1151,7 +1154,7 @@ function openPanelDrawer(p,tab='overview'){
  /* 네트워크·스크린샷 탭의 선택 날짜·정렬은 드로어가 열려 있는 동안 유지(탭 전환에도 보존).
     asc=false = 최신순(기본), asc=true = 오래된순 — 두 탭 동일 기준. */
  let netIdx=0,shotIdx=0,netAsc=false,shotAsc=false,logIdx=0,logAsc=false,logFilter='all';
- let locDraft=null; /* 위치 탭 편집 중인 값 — 다른 탭으로 이동하면 버린다 */
+ let locDraft=null; /* 설정 탭(위치·음량) 편집 중인 값 — 다른 탭으로 이동하면 버린다 */
  const draw=(tab)=>{
   if(tab!=='location')locDraft=null;
   const st=!p.stb?['셋탑 미연결','badge-amber']:p.status==='on'?(p.unsch?['미편성','badge-amber']:['온라인','badge-green']):['오프라인','badge-gray'];
@@ -1162,7 +1165,7 @@ function openPanelDrawer(p,tab='overview'){
     <button class="icon-btn" data-close style="margin-left:auto" aria-label="닫기">${IC.x}</button>
    </div>
    <div class="dtabs">
-    ${[['overview','개요'],['schedule','일정'],['info','정보'],['network','네트워크'],['screenshot','스크린샷'],['log','활동 로그'],['location','위치']].map(([k,l])=>`<button class="${tab===k?'on':''}" data-dtab="${k}">${l}</button>`).join('')}
+    ${[['overview','개요'],['schedule','일정'],['info','정보'],['network','네트워크'],['screenshot','스크린샷'],['log','활동 로그'],['location','설정']].map(([k,l])=>`<button class="${tab===k?'on':''}" data-dtab="${k}">${l}</button>`).join('')}
    </div>
    <div class="drawer-body">
     <div id="dtab-body"></div>
@@ -1236,22 +1239,24 @@ function openPanelDrawer(p,tab='overview'){
    const _lo=body.querySelector('#if-loc');if(_lo)_lo.onclick=()=>draw('location');
    body.querySelectorAll('[data-ptag-edit]').forEach(b=>b.onclick=tagEdit);
   }else if(tab==='location'){
-   /* 화면 위치 — 날씨 위젯 기준 위치(panelWeatherLoc). 매장 주소 사용 / 직접 입력(지역 → 동·읍·면).
-      편집값은 locDraft에 두고 [저장] 시 p.loc에 반영, [취소]·탭 이동 시 버린다.
+   /* 설정 탭(탭 키는 'location' 유지) = ① 화면 위치 ② 화면 음량.
+      ① 날씨 위젯 기준 위치(panelWeatherLoc). 매장 주소 사용 / 직접 입력(지역 → 동·읍·면).
+      ② 셋탑에서 재생되는 콘텐츠 음량 0~100 + 음소거. 기본값 50(TODO(API): 서버 기본값 확인).
+      편집값은 locDraft에 두고 [저장] 시 p.loc·p.volume·p.muted에 반영, [취소]·탭 이동 시 버린다.
       선택 변경 시에는 탭 본문만 다시 그린다(드로어 전체를 다시 그리면 등장 애니메이션이 반복됨). */
    /* 매장 주소 사용은 설치 매장이 없는 화면에서도 선택 가능 — 고른 매장의 주소를 위치로만 쓰고, 화면의 설치 매장(p.store)은 바꾸지 않는다 */
    const hasStore=!!p.store,ro=!canEdit('panels'); /* 뷰어: 조회 전용 — 컨트롤 비활성 + 푸터 숨김(ro-foot) */
    if(!locDraft){const l=p.loc||{};
-    locDraft={mode:l.mode||(hasStore?'store':'manual'),store:(l.mode!=='manual'&&l.store)||p.store||'',sido:l.mode==='manual'?l.sido:'',dong:l.mode==='manual'?l.dong:''};}
+    locDraft={mode:l.mode||(hasStore?'store':'manual'),store:(l.mode!=='manual'&&l.store)||p.store||'',sido:l.mode==='manual'?l.sido:'',dong:l.mode==='manual'?l.dong:'',
+     vol:p.volume==null?50:p.volume,muted:!!p.muted};}
    const d=locDraft;
    const ph=v=>v?'':' is-ph';
    const drawLoc=()=>{
-    const isStore=d.mode==='store',saved=panelWeatherLoc(p);
+    const isStore=d.mode==='store';
     const sa=isStore&&d.store?storeAddr(storeOf(d.store)):null;
     body.innerHTML=`<div class="loc-tab">
      <h3 class="loc-title">화면 위치 설정</h3>
-     <p class="loc-desc">날씨 위젯은 이 화면에 등록된 위치를 기준으로 정보를 표시합니다.</p>
-     ${saved?'':`<div class="warn-note err-note">${IC.info}<span><b>위치가 설정되지 않은 화면이에요.</b> 날씨 위젯이 포함된 콘텐츠를 송출해도 이 화면에는 날씨 정보가 표시되지 않아요.</span></div>`}
+     <p class="loc-desc">날씨 위젯은 이 화면에 등록된 위치를 기준으로 정보가 표시돼요.</p>
      <div class="wg-loc">
       <button type="button" class="wg-loc-opt" data-lmode="store"><span class="rdo ${isStore?'on':''}"></span><span class="wg-loc-body"><b>매장 주소 사용</b></span></button>
       <div class="wg-loc-fields">
@@ -1259,7 +1264,7 @@ function openPanelDrawer(p,tab='overview'){
         <option value="" ${isStore&&d.store?'':'selected'} disabled hidden>선택</option>
         ${isStore?storeOptions(d.store).map(s=>`<option value="${s.id}" ${s.id===d.store?'selected':''}>${s.name}</option>`).join(''):''}
        </select></div>
-       ${isStore&&d.store?`<div class="wg-loc-addr">${sa?sa.text:'등록된 매장 주소가 없어 날씨 정보를 불러올 수 없어요. 직접 입력으로 위치를 설정해주세요.'}</div>`
+       ${isStore&&d.store?`<div class="wg-loc-addr">${sa?sa.text:'등록된 매장 주소가 없어요. 직접 입력으로 위치를 설정해주세요.'}</div>`
         :!hasStore?`<div class="wg-loc-addr">매장 미지정 화면이에요.</div>`:''}
       </div>
       <button type="button" class="wg-loc-opt" data-lmode="manual"><span class="rdo ${!isStore?'on':''}"></span><span class="wg-loc-body"><b>직접 입력</b></span></button>
@@ -1273,18 +1278,47 @@ function openPanelDrawer(p,tab='overview'){
         ${!isStore?(WX_DONGS[d.sido]||[]).map(([n,g])=>`<option value="${n}" ${n===d.dong?'selected':''}>${n} (${g})</option>`).join(''):''}
        </select><div class="ferr" id="loc-err" style="display:none"></div></div>
       </div>
-     </div></div>`;
+     </div>
+     <div class="set-divider"></div>
+     <h3 class="loc-title">화면 음량</h3>
+     <p class="loc-desc">화면에서 재생되는 소리를 조절해요.</p>
+     <div class="vol ${d.muted?'is-muted':''}">
+      <div class="vol-row">
+       <button type="button" class="vol-mute" id="vol-mute" aria-pressed="${d.muted}" aria-label="${d.muted?'음소거 해제':'음소거'}" title="${d.muted?'음소거 해제':'음소거'}">${d.muted||!d.vol?VOL_IC.mute:VOL_IC.on}</button>
+       <input type="range" class="ui-slider" id="vol-range" min="0" max="100" step="1" value="${d.vol}" aria-label="화면 음량" aria-valuetext="${d.muted?'음소거':d.vol}">
+      </div>
+      <div class="vol-val-row"><input class="slider-val" id="vol-val" value="${d.muted?'음소거':d.vol}" inputmode="numeric" aria-label="음량 값"></div>
+     </div>
+    </div>`;
     body.querySelectorAll('[data-lmode]').forEach(b=>b.onclick=()=>{if(b.disabled||d.mode===b.dataset.lmode)return;d.mode=b.dataset.lmode;if(d.mode==='store'&&!d.store)d.store=p.store||'';drawLoc();});
     const _ls=body.querySelector('#loc-store');if(_ls)_ls.onchange=e=>{d.store=e.target.value;drawLoc();};
     const _sd=body.querySelector('#loc-sido');if(_sd)_sd.onchange=e=>{d.sido=e.target.value;d.dong='';drawLoc();}; /* 상위 지역 변경 → 동·읍·면 초기화 */
     const _dg=body.querySelector('#loc-dong');if(_dg)_dg.onchange=e=>{d.dong=e.target.value;drawLoc();};
-    if(ro)body.querySelectorAll('button,select').forEach(x=>x.disabled=true);
+    /* 음량 — 드래그 중에는 다시 그리지 않고 DOM만 갱신. 음소거 상태에서 슬라이더를 움직이면 음소거 해제 */
+    const vr=body.querySelector('#vol-range'),vv=body.querySelector('#vol-val'),vm=body.querySelector('#vol-mute'),vrow=body.querySelector('.vol');
+    const paintVol=()=>{const pct=d.vol;vr.style.background=d.muted?'var(--border-2)':`linear-gradient(to right,var(--blue) ${pct}%,var(--border-2) ${pct}%)`;
+     vr.value=d.vol;vr.setAttribute('aria-valuetext',d.muted?'음소거':d.vol);
+     if(document.activeElement!==vv)vv.value=d.muted?'음소거':d.vol;
+     vm.innerHTML=d.muted||!d.vol?VOL_IC.mute:VOL_IC.on;vm.setAttribute('aria-pressed',d.muted);
+     const ml=d.muted?'음소거 해제':'음소거';vm.setAttribute('aria-label',ml);vm.title=ml;vrow.classList.toggle('is-muted',d.muted);};
+    paintVol();
+    vr.addEventListener('input',()=>{d.vol=+vr.value;d.muted=false;paintVol();});
+    vm.onclick=()=>{if(d.muted){d.muted=false;if(!d.vol)d.vol=50;}else d.muted=true;paintVol();};
+    vv.addEventListener('focus',()=>{if(d.muted)vv.value=d.vol;vv.select();});
+    vv.addEventListener('change',()=>{const v=parseInt(vv.value,10);if(!isNaN(v)){d.vol=Math.max(0,Math.min(100,v));d.muted=false;}vv.blur();paintVol();});
+    vv.addEventListener('keydown',e=>{if(e.key==='Enter')vv.blur();});
+    vv.addEventListener('blur',()=>{vv.value=d.muted?'음소거':d.vol;});
+    if(ro)body.querySelectorAll('button,select,input').forEach(x=>x.disabled=true);
    };
    drawLoc();
    wrap.querySelector('#loc-cancel').onclick=()=>{locDraft=null;draw('location');};
    wrap.querySelector('#loc-save').onclick=()=>{
     const err=body.querySelector('#loc-err');
-    if(d.mode==='manual'){
+    const locLabel=()=>(panelWeatherLoc(p)||{}).label||'',prevLoc=locLabel(),volChanged=(p.volume==null?50:p.volume)!==d.vol||!!p.muted!==d.muted;
+    /* 위치를 한 번도 설정하지 않은 화면은 직접 입력을 비워둔 채로도 저장 가능(음량만 저장) */
+    const skipLoc=d.mode==='manual'&&!d.sido&&!p.loc;
+    if(skipLoc){/* 위치는 미설정 그대로 */}
+    else if(d.mode==='manual'){
      if(!d.sido||!d.dong){
       const f=body.querySelector(d.sido?'#loc-dong':'#loc-sido');f.classList.add('error');f.focus();
       err.textContent=d.sido?'동·읍·면을 선택해주세요.':'지역을 선택해주세요.';err.style.display='flex';return;
@@ -1294,10 +1328,16 @@ function openPanelDrawer(p,tab='overview'){
      if(!d.store)return toast('위치로 사용할 매장을 선택해주세요.',{err:true});
      p.loc=d.store===p.store?{mode:'store'}:{mode:'store',store:d.store}; /* 설치 매장이면 매장 변경 시 함께 따라가도록 id를 고정하지 않는다 */
     }
-    /* TODO(API): 화면 위치 저장 PUT (payload = p.loc). 저장 후 송출 중인 날씨 위젯은 다음 조회부터 새 위치로 표시 */
+    p.volume=d.vol;p.muted=d.muted;
+    /* TODO(API): 화면 설정 저장 PUT (payload = {loc:p.loc, volume:p.volume, muted:p.muted}).
+       위치: 송출 중인 날씨 위젯은 다음 조회부터 새 위치로 표시.
+       음량: 온라인 셋탑에는 즉시 전달(푸시), 오프라인·미연결이면 다음 연결 시 적용. */
+    const locChanged=locLabel()!==prevLoc; /* 실제 적용 위치가 바뀐 경우만(기본값 매장 주소 → 같은 매장 저장은 변경 아님) */
     locDraft=null;draw('location');
     const L=panelWeatherLoc(p);
-    toast(L?`화면 위치를 저장했어요. 이 화면의 날씨는 '${L.label}' 기준으로 표시돼요.`:'화면 위치를 저장했어요. 매장 주소가 없어 날씨 정보는 표시되지 않아요.');
+    if(locChanged)toast(L?`화면 위치를 저장했어요. 이 화면의 날씨는 '${L.label}' 기준으로 표시돼요.`:'화면 위치를 저장했어요. 매장 주소가 없어 날씨 정보는 표시되지 않아요.');
+    else if(volChanged)toast(!p.stb||p.status==='off'?'화면 음량을 저장했어요. 셋탑이 연결되면 적용돼요.':'화면 음량을 저장했어요. 셋탑에 바로 적용돼요.');
+    else toast('설정을 저장했어요.');
    };
   }else if(tab==='network'){
    const H=netHistory(p);
@@ -2057,7 +2097,7 @@ function saveProgram(broadcast){
 }
 /* 날씨 위젯 송출 사전 확인 — 날씨 위젯이 든 콘텐츠(템플릿)를 위치 미설정 화면에 송출하려 하면 안내 모달을 띄운다.
    날씨는 송출되는 '화면'의 위치(panelWeatherLoc)로 조회되므로, 위치가 없는 화면에는 날씨 정보가 표시되지 않는다.
-   안내 후 [그대로 송출]로 진행하거나, [위치 설정]으로 해당 화면의 상세 Drawer 위치 탭을 바로 연다.
+   안내 후 [그대로 송출]로 진행하거나, [위치 설정]으로 해당 화면의 상세 Drawer 설정 탭(위치)을 바로 연다.
    prog: 편성표(blocks·scopes) · onGo: 실제 송출 실행. 해당 사항이 없으면 onGo를 바로 호출한다. */
 function wxLocPreflight(prog,onGo){
  const refs=[...new Set((prog.blocks||[]).map(b=>b.content))].filter(contentHasWeather);
