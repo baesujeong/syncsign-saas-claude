@@ -2637,7 +2637,7 @@ function wxLocNoticeHtml(){
    <button type="button" class="wx-loc-link" id="wx-loc-guide">화면 위치 설정 방법 보기</button>
   </div></div></div>`;
 }
-/* 화면 위치 설정 방법 안내 모달 — 실제 화면(화면 관리 · 화면 상세 위치 탭)을 단순화한 HTML/CSS 일러스트 모션 + 3단계 목록.
+/* 화면 위치 설정 방법 안내 모달 — 실제 화면(화면 관리 · 화면 상세 설정 탭)을 단순화한 HTML/CSS 일러스트 모션 + 3단계 목록.
    영상 파일 없이 DOM으로 그려 어떤 해상도에서도 선명하고 용량이 거의 없다.
    구조: 1600×1000 '월드'(축소된 앱 화면)를 카메라(확대·이동)로 비추고, 커서·클릭 효과는 그 위 레이어에 그린다.
    모든 상태는 시간 t의 함수(wlmRender) — 루프·단계 이동(시킹)·일시정지가 단순하다.
@@ -2645,14 +2645,14 @@ function wxLocNoticeHtml(){
    prefers-reduced-motion 환경에서는 자동 재생하지 않는다(▶ 버튼·단계 클릭으로 확인). */
 const WX_GUIDE_STEPS=[
  {t:0,  title:'화면 관리로 이동',              desc:'화면 관리 페이지로 이동해 주세요.'},
- {t:3.6,title:'날씨 위젯을 사용할 화면 선택',   desc:'목록에서 원하는 화면을 선택한 다음, 화면 상세의 [위치] 탭으로 이동해주세요.'},
+ {t:3.6,title:'날씨 위젯을 사용할 화면 선택',   desc:'목록에서 원하는 화면을 선택한 다음, 화면 상세의 [설정] 탭으로 이동해주세요.'},
  {t:7.0,title:'화면 위치 등록',               desc:'매장 주소를 사용하거나, 지역과 상세 지역을 직접 선택한 후 저장해 주세요.'},
 ];
 const WLM_END=17;
 function wlmWorldHtml(){
  const nav=[['a','대시보드'],['s','콘텐츠'],['a','콘텐츠 관리'],['a','재생목록 관리'],['a','템플릿'],['a','상품 관리'],['s','운영'],['p','화면 관리'],['a','비디오월'],['a','편성일정'],['a','매장 관리'],['s','설정'],['a','사용자 관리']];
  const cards=[['2층 증축 홀','강남대로점','셋탑 미연결'],['카운터 우측','강남대로점','일정 2건'],['쇼윈도','홍대입구점','일정 1건'],['입구 안내','성수연무장점','일정 1건'],['홀 메뉴판','여의도IFC점','일정 3건'],['드라이브스루','판교테크노밸리점','일정 2건']];
- const tabs=['개요','일정','정보','네트워크','스크린샷','활동 로그','위치'];
+ const tabs=['개요','일정','정보','네트워크','스크린샷','활동 로그','설정'];
  const stats=(a)=>`<div class="w-stats">${a.map(([n,l])=>`<div><b>${n}</b><span>${l}</span></div>`).join('')}</div>`;
  const rows=n=>Array.from({length:n},(_,i)=>`<div class="w-row"><i></i><span><b style="width:${90+i*23%70}px"></b><em style="width:${130+i*31%80}px"></em></span><u></u></div>`).join('');
  return `<div class="w-world">
@@ -2680,6 +2680,10 @@ function wlmWorldHtml(){
       <div class="w-dd" data-w="dd-sido"><i>서울</i><i data-w="o-gg">경기</i><i>인천</i><i>부산</i></div></div>
      <label>동·읍·면</label><div class="w-sel" data-w="dong"><span>선택</span>
       <div class="w-dd" data-w="dd-dong"><i>삼평동 (성남시 분당구)</i><i>서현동 (성남시 분당구)</i><i data-w="o-jj">정자동 (성남시 분당구)</i><i>상대원동 (성남시 중원구)</i></div></div></div>
+    <div class="w-band"></div>
+    <h4>화면 음량</h4><p>화면에서 재생되는 소리를 조절해요.</p>
+    <div class="w-vol"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a9 9 0 0 1 0 14"/></svg><span class="w-track"><b></b><u></u></span></div>
+    <div class="w-vval"><span>50</span></div>
    </div>
    <div class="w-df" data-w="f-ro"><i>⋯</i><b>일정 편집</b></div>
    <div class="w-df w-df2" data-w="f-loc"><span>취소</span><b data-w="save">저장</b></div>
@@ -2692,7 +2696,7 @@ function openWxLocGuide(){
  const ov=openModal(`
   <div class="modal-head"><div><h2>화면 위치는 어떻게 설정하나요?</h2><div class="sub">날씨 위젯은 각 화면에 등록된 위치를 기준으로 날씨 정보를 표시합니다. 아래 순서에 따라 화면 위치를 설정해주세요.</div></div></div>
   <div class="modal-body">
-   <div class="wlm" id="wlm" role="img" aria-label="화면 관리에서 화면을 선택하고 위치 탭에서 위치를 저장하는 과정">
+   <div class="wlm" id="wlm" role="img" aria-label="화면 관리에서 화면을 선택하고 설정 탭에서 위치를 저장하는 과정">
     <div class="wlm-cam">${wlmWorldHtml()}</div>
     <div class="wlm-cur" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 2.5l15 11.2-6.6 1.1 3.9 7.3-2.9 1.5-3.9-7.4L4.6 21z" fill="#111" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
     <div class="wlm-rip" aria-hidden="true"></div>
@@ -2718,9 +2722,9 @@ function openWxLocGuide(){
  stage.classList.remove('meas');
  const WW=1600,WH=1000,AR=WW/WH;
  const C=(x,y,w)=>{const h=w/AR;return{x:Math.max(0,Math.min(WW-w,x)),y:Math.max(0,Math.min(WH-h,y)),w};};
- /* 카메라 [시작, 끝, 목표 시야(x,y,w)] */
+ /* 카메라 [시작, 끝, 목표 시야(x,y,w)] — 저장 단계(13.5s)는 하단 정렬: 동·읍·면 선택값과 [저장] 버튼이 함께 보이게 */
  const CAM=[[0,0,C(0,0,WW)],[0.6,1.6,C(0,P.nav[1]-260,760)],[2.6,3.4,C(0,0,WW)],[3.6,4.5,C(P.card[0]-430,P.card[1]-250,900)],
-  [5.0,5.8,C(800,0,800)],[7.0,7.8,C(980,P.title.y-150,620)],[9.8,10.5,C(980,P.sidoR.y-210,620)],[13.5,14.2,C(WW-760,P.dong[1]-70,760)],[14.8,15.6,C(440,WH,1160)]];
+  [5.0,5.8,C(800,0,800)],[7.0,7.8,C(980,P.title.y-150,620)],[9.8,10.5,C(980,P.sidoR.y-210,620)],[13.5,14.2,C(WW-800,WH,800)],[14.8,15.6,C(440,WH,1160)]];
  /* 커서 이동 [시작, 끝, 목표] · 클릭 [시각, 위치] */
  const MOV=[[0.7,1.7,P.nav],[3.7,4.6,P.card],[5.6,6.5,P.tab],[8.4,9.3,P.man],[9.9,10.5,P.sido],[10.9,11.3,P.gg],[11.8,12.3,P.dong],[12.7,13.1,P.jj],[13.6,14.3,P.save]];
  const CLK=[[2.0,P.nav],[4.8,P.card],[6.8,P.tab],[9.6,P.man],[10.7,P.sido],[11.5,P.gg],[12.5,P.dong],[13.3,P.jj],[14.5,P.save]];

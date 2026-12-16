@@ -1472,6 +1472,13 @@ table.grid tr.checked td{background:var(--blue-50)}
 .w-dd.open{display:block}
 .w-dd i{display:block;padding:9px 12px;border-radius:6px;font-size:15px;color:var(--text)}
 .w-dd i.hov{background:var(--blue-50);color:var(--blue)}
+.w-band{height:14px;background:var(--bg);margin:22px -28px 26px} /* 설정 탭: 위치 ↔ 음량 구분 띠(실제 화면 .set-divider) */
+.w-vol{display:flex;align-items:center;gap:12px;color:var(--text-2);padding-left:4px}
+.w-track{position:relative;flex:1;height:7px;border-radius:999px;background:var(--border-2,#D8DDE6)}
+.w-track b{position:absolute;left:0;top:0;bottom:0;width:50%;border-radius:999px;background:var(--blue)}
+.w-track u{position:absolute;left:50%;top:50%;width:21px;height:21px;margin:-10.5px 0 0 -10.5px;border-radius:50%;background:#fff;border:1px solid var(--border-2,#D8DDE6);box-shadow:0 1px 3px rgba(20,30,60,.22)}
+.w-vval{display:flex;justify-content:flex-end;margin-top:6px}
+.w-vval span{width:74px;height:38px;border:1px solid var(--border-2,#D8DDE6);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:600;color:var(--text)}
 .w-df{display:flex;align-items:center;gap:10px;padding:16px 28px;border-top:1px solid var(--border)}
 .w-df>i{width:44px;height:44px;border:1px solid var(--border);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px}
 .w-df b{flex:1;height:44px;border-radius:8px;background:var(--blue);color:#fff;font-size:15px;font-weight:600;display:flex;align-items:center;justify-content:center}
