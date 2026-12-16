@@ -2334,7 +2334,11 @@ function openScopePicker(state){
    좌측 폴더 트리(3Depth) × 검색 × 리스트에서 바로 선택 */
 function openAssetPicker(current,onPick,opts={}){
  const A=window.__assets?window.__assets():{lib:[],tpls:[],gals:[],pls:[],lf:[],tf:[],pf:[]};
+ /* opts.tabs: 노출할 탭(기본 전체) · opts.types: 콘텐츠 탭에서 허용할 유형(기본 전체) */
+ const TABS=opts.tabs||['lib','tpl','pl'],TYPES=opts.types||null;
  let tab=current&&String(current)[1]===':'?({L:'lib',T:'tpl',P:'pl'})[String(current)[0]]||'lib':'lib';
+ if(!TABS.includes(tab))tab=TABS[0];
+ const libOk=c=>!c.error&&(!TYPES||TYPES.includes(c.type));
  let q='',typ='all',folder='all';
  /* 탭·폴더 트리·검색·필터·리스트 — 드로어/모달 공통 본문 */
  const bodyInner=`<div class="dtabs" id="apk-tabs" style="margin:0 0 12px"></div>
@@ -2377,26 +2381,26 @@ function openAssetPicker(current,onPick,opts={}){
   return ids.includes(itemFolder);
  };
  const draw=()=>{
-  wrap.querySelector('#apk-tabs').innerHTML=[['lib',`콘텐츠 ${A.lib.length}`],['tpl',`템플릿 ${A.tpls.length}`],['pl',`재생목록 ${A.pls.length}`]]
-   .map(([k,l])=>`<button class="${tab===k?'on':''}" data-apkt="${k}">${l}</button>`).join('');
+  wrap.querySelector('#apk-tabs').innerHTML=[['lib',`콘텐츠 ${A.lib.filter(libOk).length}`],['tpl',`템플릿 ${A.tpls.length}`],['pl',`재생목록 ${A.pls.length}`]]
+   .filter(([k])=>TABS.includes(k)).map(([k,l])=>`<button class="${tab===k?'on':''}" data-apkt="${k}">${l}</button>`).join('');
   /* 좌측 폴더 트리 — 전체 + 3Depth 들여쓰기 */
   const fs=fsOf();
   const countIn=fid=>{
    const ids=A.fDescIds?A.fDescIds(fs,fid):[fid];
-   return tab==='lib'?A.lib.filter(c=>!c.error&&ids.includes(c.folder)).length
+   return tab==='lib'?A.lib.filter(c=>libOk(c)&&ids.includes(c.folder)).length
     :tab==='tpl'?A.tpls.filter(t=>ids.includes(t.folder)).length
     :A.pls.filter(p=>ids.includes(p.folder)).length;
   };
-  const totalN=tab==='lib'?A.lib.filter(c=>!c.error).length:tab==='tpl'?A.tpls.length:A.pls.length;
+  const totalN=tab==='lib'?A.lib.filter(libOk).length:tab==='tpl'?A.tpls.length:A.pls.length;
   wrap.querySelector('#apk-folders').innerHTML=
    `<div class="fr-item ${folder==='all'?'on':''}" data-apkf="all" role="button" tabindex="0">${IC.folder}<span class="fr-nm">전체</span><span class="cnt num">${totalN}</span></div>`
    +(A.fFlat?A.fFlat(fs).map(({f,depth})=>`<div class="fr-item ${folder===f.id?'on':''}" data-apkf="${f.id}" role="button" tabindex="0" style="padding-left:${8+(depth-1)*16}px">${IC.folder}<span class="fr-nm">${f.name}</span><span class="cnt num">${countIn(f.id)}</span></div>`).join(''):'');
   const typEl=wrap.querySelector('#apk-type');
-  typEl.innerHTML=tab==='lib'?[['all','전체'],['image','이미지'],['video','동영상'],['url','웹 URL']].map(([k,l])=>`<button class="chip ${typ===k?'on':''}" data-apkty="${k}">${l}</button>`).join(''):'';
+  typEl.innerHTML=tab==='lib'?[['all','전체'],['image','이미지'],['video','동영상'],['url','웹 URL']].filter(([k])=>k==='all'||!TYPES||TYPES.includes(k)).map(([k,l])=>`<button class="chip ${typ===k?'on':''}" data-apkty="${k}">${l}</button>`).join(''):'';
   const list=wrap.querySelector('#apk-list');
   const match=n=>!q||n.toLowerCase().includes(q.toLowerCase());
   if(tab==='lib'){
-   const items=A.lib.filter(c=>!c.error&&inFolder(c.folder)&&(typ==='all'||c.type===typ)&&(match(c.name)||(c.tags||[]).some(t=>t.includes(q))));
+   const items=A.lib.filter(c=>libOk(c)&&inFolder(c.folder)&&(typ==='all'||c.type===typ)&&(match(c.name)||(c.tags||[]).some(t=>t.includes(q))));
    list.innerHTML=items.map(c=>row('L:'+c.id,c.g,c.e,c.name,`${c.type==='video'?'동영상 · '+durFmt(c.dur):c.type==='url'?'웹 URL':'이미지'} · ${c.size}`)).join('')
     ||(A.lib.length?'<div class="empty" style="padding:30px"><b>조건에 맞는 콘텐츠가 없어요</b><span>다른 폴더나 검색어를 확인해보세요.</span></div>'
      /* 콘텐츠 빈 상태: 페이지 이동 없이 드로어 안에서 바로 업로드·URL 등록 — 완료 즉시 목록 갱신되어 이어서 선택 */

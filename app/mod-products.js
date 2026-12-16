@@ -2371,6 +2371,32 @@ function renderShapePanel(o){
  opSl.addEventListener('input',()=>{const v=+opSl.value;sels.forEach(x=>x.opacity=v);opVal.textContent=v+' %';paintSlider(opSl);renderStage();});
  opSl.addEventListener('change',()=>pushHistory());
 }
+/* ═══════════ 에디터 : 대기/호출 위젯 — 번호 미송출 화면(브랜드 고정 테마 전용) ═══════════
+   호출 번호가 하나도 없을 때 위젯 자리에 대신 재생할 콘텐츠. o.idleRef = 'L:<id>'(이미지·동영상) | 'P:<id>'(재생목록) | 없음
+   TODO(API): 템플릿 저장 시 위젯 속성으로 idleRef 저장 → 셋탑은 대기·호출 번호가 0개일 때 이 콘텐츠를 재생, 번호가 생기면 즉시 위젯으로 복귀 */
+const mmss=sec=>{sec=Math.max(0,Math.round(sec||0));const p=n=>String(n).padStart(2,'0');const h=Math.floor(sec/3600);return `${h?p(h)+':':''}${p(Math.floor(sec%3600/60))}:${p(sec%60)}`;};
+function callIdleSecHtml(o){
+ const a=o.idleRef?resolveAsset(o.idleRef):null;
+ let meta='';
+ if(a){
+  if(a.type==='playlist'){const A=window.__assets&&window.__assets();const p=A&&A.pls.find(x=>x.id===o.idleRef.slice(2));meta=`재생목록 · ${mmss(p&&A.plDur?A.plDur(p):0)}`;}
+  else meta=a.type==='video'?`동영상 · ${mmss(a.dur)}`:'이미지';
+ }
+ const body=!o.idleRef
+  ?`<button type="button" class="cw-idle-empty" data-cw-idle>${IC.plus}<span>콘텐츠 선택</span></button>`
+  :a?`<div class="cw-idle-thumb" style="background:${a.g}"><span>${a.e}</span></div>
+     <div class="cw-idle-name">${String(a.name).replace(/&/g,'&amp;').replace(/</g,'&lt;')}</div><div class="cw-idle-meta num">${meta}</div>
+     <button type="button" class="btn cw-idle-change" data-cw-idle>콘텐츠 변경</button>`
+   /* 선택했던 콘텐츠가 삭제된 경우 */
+   :`<div class="cw-idle-thumb is-gone"><span>${IC.info}</span></div>
+     <div class="cw-idle-name">콘텐츠를 찾을 수 없어요</div><div class="cw-idle-meta">삭제된 콘텐츠예요. 다른 콘텐츠로 변경해주세요.</div>
+     <button type="button" class="btn cw-idle-change" data-cw-idle>콘텐츠 변경</button>`;
+ return `<div class="tx-sec">
+  <div class="tx-sec-lbl cw-idle-lbl">번호 미송출 화면 설정</div>
+  <p class="cw-idle-desc">호출 번호가 없을 때 재생되는 화면입니다.</p>
+  ${body}
+ </div>`;
+}
 /* ═══════════ 에디터 : 대기/호출 위젯 전용 패널(시안) — 레이아웃×테마 선택, 비율 고정 ═══════════ */
 function renderCallPanel(o){
  const set=$('#panel-settings');
@@ -2397,13 +2423,20 @@ function renderCallPanel(o){
    <div class="bg-divider"></div>
    <div class="tx-sec">
     ${isFixed
-      ?`<div class="tx-sec-lbl">테마</div>
-        <div class="cw-preview"><div class="cw-preview-fit" style="aspect-ratio:${ratio}">${callWidgetHtml(layout,null,Math.round(126*ratio))}</div></div>
-        <p class="cw-hint">브랜드에서 제공하는 완성형 테마예요. 색상·스타일은 변경할 수 없어요.</p>`
+      ?`<div class="tx-sec-lbl cw-idle-lbl">테마 스타일</div>
+        <p class="cw-idle-desc">해당 스타일은 색상, 스타일을 변경할 수 없어요.</p>
+        <div class="cw-preview"><div class="cw-preview-fit" style="aspect-ratio:${ratio}">${callWidgetHtml(layout,null,Math.round(126*ratio))}</div></div>`
       :`<div class="cw-theme-head"><span class="tx-sec-lbl" style="margin:0">테마 스타일</span><span class="cw-theme-lbl ${theme==='dark'?'dark':'light'}">${theme==='dark'?'Dark':'Light'}</span><button class="cw-theme-toggle ${theme==='dark'?'on':''}" id="cw-theme" role="switch" aria-checked="${theme==='dark'}" aria-label="${theme==='dark'?'Dark':'Light'} 테마"><i></i></button></div>
         <div class="cw-preview"><div class="cw-preview-fit" style="aspect-ratio:${ratio}">${callWidgetHtml(layout,theme,Math.round(126*ratio))}</div></div>`}
    </div>
+   ${isFixed?`<div class="bg-divider"></div>${callIdleSecHtml(o)}`:''}
   </div>`;
+ /* 번호 미송출 화면 — 이미지·동영상·재생목록만 선택 가능(템플릿·웹 URL 제외) */
+ const idleBtn=set.querySelector('[data-cw-idle]');
+ if(idleBtn)idleBtn.onclick=()=>{
+  if(!window.openAssetPicker){toast('콘텐츠 피커를 불러오지 못했어요.',{err:true});return;}
+  window.openAssetPicker(o.idleRef||null,ref=>{o.idleRef=ref;pushHistory();renderRightPanel();},{asModal:true,title:'번호 미송출 화면 콘텐츠 선택',tabs:['lib','pl'],types:['image','video']});
+ };
  set.querySelector('#cw-copy').onclick=()=>duplicateSelection();
  set.querySelector('#cw-delete').onclick=()=>{deleteSelected();toast('위젯을 삭제했어요');};
  wireAlignOrder(set,false);

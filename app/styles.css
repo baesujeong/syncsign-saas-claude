@@ -3185,3 +3185,16 @@ button.scope-chev-btn:hover{background:var(--border);color:var(--text-2)}
 .menu-pop.fd-pop .fr-item.on svg{color:var(--blue)}
 .menu-pop.fd-pop .fr-item .fr-nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .menu-pop.fd-pop .fr-item:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+/* 대기/호출 위젯 — 브랜드 테마 섹션 공통: 타이틀 아래 안내 문구(테마 스타일 · 번호 미송출 화면 설정) */
+.cw-idle-lbl{margin-bottom:4px}
+.cw-idle-desc{font-size:13px;color:var(--text-3);margin:0 0 12px}
+.cw-idle-empty{width:100%;aspect-ratio:16/9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:1px dashed var(--border-2);border-radius:var(--r-md);background:var(--surface);color:var(--text);font-size:13px;font-weight:600;transition:background .15s,border-color .15s}
+.cw-idle-empty svg{width:18px;height:18px;color:var(--text-2)}
+.cw-idle-empty:hover{background:var(--sunken);border-color:var(--text-3)}
+.cw-idle-thumb{width:100%;aspect-ratio:16/9;border-radius:var(--r-md);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.cw-idle-thumb span{font-size:40px;line-height:1}
+.cw-idle-thumb.is-gone{background:var(--sunken);color:var(--text-3)}
+.cw-idle-thumb.is-gone svg{width:28px;height:28px}
+.cw-idle-name{margin-top:10px;font-size:14px;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cw-idle-meta{margin-top:2px;font-size:13px;color:var(--text-3)}
+.cw-idle-change{width:100%;margin-top:12px}
