@@ -2212,7 +2212,8 @@ function openScopePicker(state){
  {width:'1080px',cls:'scope-modal',onMount:o=>{
   const scroll=o.querySelector('#scope-scroll'),foot=o.querySelector('#scope-foot');
   const qin=o.querySelector('#scope-q');
-  qin.oninput=()=>{q=qin.value.trim().toLowerCase();qPage=1;qPanelMore=PANEL_STEP;qType='all';drawBody();scroll.scrollTop=0;};
+  /* 공통 검색 UX(attachSearchUX): 검색어가 있으면 입력창 우측 X(지우기) · Esc 초기화 · 280ms 디바운스 — 좌·우 검색창 동일 */
+  attachSearchUX(qin,v=>{q=v.toLowerCase();qPage=1;qPanelMore=PANEL_STEP;qType='all';drawBody();scroll.scrollTop=0;});
   /* 매장·그룹·미지정 공용 행 — [펼침][체크(전체/일부/미선택)][이름·보조][개수] + 하위 화면(개별 ID 기준).
      lv = 계층 깊이(0: 최상위 · 1: 지역 안 매장). 하위 화면은 lv+1 로 들여쓴다(단계당 24px, CSS .lv*) */
   function unitRow(name,sub,key,panels,lv=0){
@@ -2238,7 +2239,7 @@ function openScopePicker(state){
      · 유형 칩 [전체 · 매장 · 화면 + 결과 개수] — 두 유형 모두 결과가 있을 때만 노출.
        전체 탭은 섹션마다 5개 미리보기 + [○○ 결과 N개 모두 보기](해당 칩으로 이동), 유형 탭은 전체 목록(매장 30곳씩 페이지 · 화면 30개씩 더 보기)
      · 매장 결과와 화면 결과에 같은 화면이 겹쳐도 선택은 화면 ID 하나(selSet) — 체크 상태가 함께 바뀐다
-     · 요약 '화면 N개'와 [결과 전체 선택]은 현재 탭에 보이는 결과의 고유 화면(중복 제외) 기준 */
+     · 요약 '화면 N개'와 [검색 결과 전체 선택/해제]는 현재 탭에 보이는 결과의 고유 화면(중복 제외) 기준 — 문구는 탭과 무관하게 동일(2026-12-17) */
   const QTYPES=[['store','매장'],['panel','화면']],PREVIEW=5;
   let qSelIds=[];
   const panelHit=id=>{const p=PM.get(id),ck=selSet.has(id);return `<div class="scope-panel slv0 ${ck?'sel':''}" data-panel="${id}"><span class="scope-chev-sp"></span>${CK(ck)}<span class="dot ${p.status==='on'?'on':'off'}"></span><span class="scope-panel-nm">${hl(p.name,q)}</span><span class="scope-panel-sub">${escT(p.store?storeName(p.store):NO_STORE)}</span></div>`;};
@@ -2256,13 +2257,13 @@ function openScopePicker(state){
    const single=types.length===1,cur=single?types[0][0]:qType,preview=cur==='all';
    const shown=preview?types:types.filter(([t])=>t===cur);
    qSelIds=[...new Set(shown.flatMap(([t])=>idsOf[t]()))];
-   const full=idsState(qSelIds)==='full',label=preview?'검색 결과':`${shown[0][1]} 결과`;
+   const full=idsState(qSelIds)==='full';
    let h='';
    if(!single)h+=`<div class="scope-qtypes" role="tablist" aria-label="검색 결과 유형">
      <button type="button" class="chip ${preview?'on':''}" role="tab" aria-selected="${preview}" data-qtype="all">전체 <span class="cnt num">${fmt(types.reduce((n,[t])=>n+R[t].length,0))}</span></button>
      ${types.map(([t,l])=>`<button type="button" class="chip ${cur===t?'on':''}" role="tab" aria-selected="${cur===t}" data-qtype="${t}">${l} <span class="cnt num">${fmt(R[t].length)}</span></button>`).join('')}</div>`;
    h+=`<div class="scope-qbar"><span class="scope-qbar-tx">화면 <b class="num">${fmt(qSelIds.length)}</b>개${shown.length>1?' · 중복 제외':''}</span>
-     <button type="button" class="scope-textbtn" data-qsel>${label} 전체 ${full?'해제':'선택'}</button></div>`;
+     <button type="button" class="scope-textbtn" data-qsel>검색 결과 전체 ${full?'해제':'선택'}</button></div>`;
    shown.forEach(([t,l])=>{
     const list=R[t],n=list.length,cut=preview?list.slice(0,PREVIEW):list;
     let body='';
@@ -2332,7 +2333,7 @@ function openScopePicker(state){
   let dq='';const selOpen=new Set(),selClosed=new Set(); /* 사용자가 직접 펼치거나 접은 매장 */
   const storeOrder=new Map(STORES.map((s,i)=>[s.id,i]));
   const selBody=o.querySelector('#sd-body'),selN=o.querySelector('#sr-n');
-  o.querySelector('#sd-q').oninput=e=>{dq=e.target.value.trim().toLowerCase();renderSel();};
+  attachSearchUX(o.querySelector('#sd-q'),v=>{dq=v.toLowerCase();renderSel();});
   /* 검색어 강조 — 일치하는 부분만 <mark>로 감싼다(대소문자 무시, 여러 번 일치 시 모두). 나머지는 HTML 이스케이프 */
   const escT=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const hl=(text,q)=>{
