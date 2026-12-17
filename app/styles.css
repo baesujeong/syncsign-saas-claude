@@ -2876,7 +2876,7 @@ button.scope-chev-btn:hover{background:var(--border);color:var(--text-2)}
 .sd-empty-ic{width:40px;height:40px;border-radius:50%;background:var(--surface);border:1px solid var(--border);display:flex;align-items:center;justify-content:center}
 .sd-empty-ic svg{width:18px;height:18px}
 
-/* 하단 고정 액션 바 — [전체 해제] … [선택 개수] [취소] [선택 완료] */
+/* 하단 고정 액션 바 — [전체 해제] … [선택 개수] [취소] [적용] */
 .scope-foot{flex:none;display:flex;align-items:center;gap:8px;padding:14px 24px;border-top:1px solid var(--border);background:var(--surface)}
 .scope-foot .grow{flex:1}
 .scope-foot-total{margin-right:8px;font-size:13px;color:var(--text-3);white-space:nowrap}

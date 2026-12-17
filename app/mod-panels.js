@@ -1870,7 +1870,11 @@ function openTargetDrawer(prog){
   renderList();
   wrap.querySelector('[data-close]').onclick=()=>wrap.remove();
   const qi=wrap.querySelector('#tgt-q');qi.value=q;qi.oninput=()=>{q=qi.value;renderList();};
-  wrap.querySelector('#tgt-change').onclick=()=>openScopePicker({scopes:prog.scopes,onChange:()=>{q='';build();if(typeof drawProgList==='function')drawProgList();}});
+  /* 목록에서 바로 수정 = 즉시 반영. TODO(API): 송출 대상 변경 PUT. 송출 중 편성표의 대상을 모두 해제하면 송출 중단(미송출 전환) */
+  wrap.querySelector('#tgt-change').onclick=()=>openScopePicker({scopes:prog.scopes,live:progStatus(prog).k==='live',onChange:()=>{
+   const stopped=!prog.scopes.length&&progStatus(prog).k==='live';if(stopped)prog.broadcast=false;
+   q='';build();if(typeof drawProgFilters==='function')drawProgFilters();if(typeof drawProgList==='function')drawProgList();
+   if(stopped)toast(`'${prog.name||'편성표'}' 송출 대상이 없어 송출을 중단했어요.`);}});
  };
  renderLoading();
  document.body.appendChild(wrap);
@@ -2069,15 +2073,19 @@ function requireProgName(){const inp=$('#prog-name');inp.focus();inp.select();in
 /* 편성표 저장/송출 확정. TODO(API): 신규→POST · 수정→PUT · broadcast=true면 송출 API 호출.
    progSnapshot()이 서버로 보낼 payload(편성표 1건) 형태다. 지금은 PROGRAMS 배열에 반영. */
 function commitProgram(broadcast){
- const clean=progSnapshot();
+ const clean=progSnapshot();let stopped=false;
  if(broadcast)clean.broadcast=true; /* 송출하기 실행 → 송출 중 (시작일은 confirmStartNow에서 오늘 이전으로 맞춰짐) */
  else{/* 저장(미송출 방향): 종료였던 편성표를 유효 기간으로 수정하면 미송출로 전환 (그 외에는 기존 상태 유지) */
   const wasEnded=!curProg._isNew&&curProg._orig&&progStatus(curProg._orig).k==='ended';
   const pr=progPeriod(clean);const newEnded=pr&&pr.ed&&pr.ed<PROG_NOW;
-  if(wasEnded&&!newEnded)clean.broadcast=false;}
+  if(wasEnded&&!newEnded)clean.broadcast=false;
+  /* 송출 대상 없이 저장: 송출 중이던 편성표는 미송출로 전환(대상 없는 송출 중 상태는 두지 않음 — saveProgram에서 확인 후 진입) */
+  if(!clean.scopes.length&&progStatus(clean).k==='live'){clean.broadcast=false;stopped=true;}}
  if(curProg._isNew)PROGRAMS.unshift(clean);else{const i=PROGRAMS.indexOf(curProg._orig);if(i>=0)PROGRAMS[i]=clean;else PROGRAMS.unshift(clean);}
  backToSchedList();
- toast(broadcast?`${fmt(progUnique(clean).length)}개 화면에 '${clean.name}' 편성표를 송출했어요.`:(curProg._isNew?'편성표를 저장했어요. 송출하기 전까지는 실제로 재생되지 않아요.':'변경사항을 저장했어요.'));
+ toast(broadcast?`${fmt(progUnique(clean).length)}개 화면에 '${clean.name}' 편성표를 송출했어요.`
+  :stopped?`송출 대상이 없어 '${clean.name}' 송출을 중단하고 저장했어요.`
+  :(curProg._isNew?'편성표를 저장했어요. 송출하기 전까지는 실제로 재생되지 않아요.':'변경사항을 저장했어요.'));
 }
 function saveProgram(broadcast){
  curProg.name=($('#prog-name').value||'').trim();
@@ -2093,7 +2101,14 @@ function saveProgram(broadcast){
   return;
  }
  if(broadcast)return confirmStartNow(progPeriod(curProg)?.sd,()=>wxLocPreflight(curProg,()=>{progStartToday(curProg);commitProgram(true);}));
+ /* 저장은 송출 대상 없이도 가능. 단, 송출 중인 편성표의 대상을 모두 해제했다면 송출 중단(미송출 전환)을 먼저 확인 */
+ if(!curProg.scopes.length&&curProg._orig&&progStatus(curProg._orig).k==='live')
+  return confirmSaveNoTarget(()=>commitProgram(false));
  commitProgram(broadcast);
+}
+/* 송출 중 편성표의 송출 대상을 모두 비우고 저장할 때의 확인 얼럿 — 편성표 편집기 [저장] · 목록 Drawer 대상 선택 Modal [적용] 공용 */
+function confirmSaveNoTarget(onConfirm){
+ confirmDialog({title:'송출 대상 없이 저장할까요?',desc:'송출 대상이 없는 상태로 저장하면 현재 편성표의 송출이 중단됩니다.',confirmText:'저장',danger:true,onConfirm});
 }
 /* 날씨 위젯 송출 사전 확인 — 날씨 위젯이 든 콘텐츠(템플릿)를 위치 미설정 화면에 송출하려 하면 안내 모달을 띄운다.
    날씨는 송출되는 '화면'의 위치(panelWeatherLoc)로 조회되므로, 위치가 없는 화면에는 날씨 정보가 표시되지 않는다.
@@ -2130,12 +2145,14 @@ $('#cal-today')&&($('#cal-today').onclick=()=>{pcalMode='week';renderProgCal();}
 $('#cal-prev')&&($('#cal-prev').onclick=()=>toast('데모에서는 이번 주만 제공돼요.'));
 $('#cal-next')&&($('#cal-next').onclick=()=>toast('데모에서는 이번 주만 제공돼요.'));
 $$('#cal-mode [data-calm]').forEach(b=>b.onclick=()=>{pcalMode=b.dataset.calm;renderProgCal();});
-/* 적용 대상 추가 — 듀얼 리스트 Modal. 선택 상태는 Modal 전체에서 유지되고 [선택 완료] 시에만 편성표에 반영된다.
+/* 적용 대상 추가 — 듀얼 리스트 Modal. 선택 상태는 Modal 전체에서 유지되고 [적용] 시에만 편성표에 반영된다.
    · 좌측(약 62%): 선택 가능한 전체 목록 — 전체/매장(지역→매장→화면)/그룹/미지정 탐색·검색·다중 선택
      검색 범위: 매장명 · 화면명(2026-12-15 — 지역명·그룹명은 검색하지 않음). 일치 기준별 섹션 + 유형 칩(아래 searchHtml 주석 참고)
    · 우측(약 38%): 선택된 화면 — 매장별 그룹·접기/펼치기·개별/매장 단위 해제·선택 화면만 검색
-   · 하단 고정 액션 바: 선택 화면 수 + [전체 해제] + [취소] + [선택 완료] — 선택 항목 칩 나열은 쓰지 않는다(대량 선택 대응)
-   · 좌·우 목록과 개수는 같은 selSet을 보고 sync()로 함께 갱신된다. 두 영역은 높이가 같고 목록만 각각 스크롤된다. */
+   · 하단 고정 액션 바: 선택 화면 수 + [전체 해제] + [취소] + [적용] — 선택 항목 칩 나열은 쓰지 않는다(대량 선택 대응)
+   · 좌·우 목록과 개수는 같은 selSet을 보고 sync()로 함께 갱신된다. 두 영역은 높이가 같고 목록만 각각 스크롤된다.
+   · 0개 선택도 [적용] 가능(2026-12-17) — 송출 대상 없이 편성표를 등록·저장하고 나중에 지정한다(scopes=[] → 목록 '미지정').
+     state.live=true(송출 중 편성표를 바로 수정하는 경우)에서 0개로 완료하면 confirmSaveNoTarget() 확인을 먼저 받는다. 실제 중단 처리는 호출부 onChange. */
 function openScopePicker(state){
  let q='',qPage=1,qPanelMore=0,qType='all';   /* qType: 검색 결과 유형 칩(all|store|panel) */
  const SEARCH_PAGE=30,REGION_STEP=40,PANEL_STEP=30;
@@ -2293,18 +2310,22 @@ function openScopePicker(state){
    scroll.innerHTML=html; scroll.scrollTop=prev;
    drawCounts();
   }
-  /* 하단 고정 액션 바(선택 개수 · 취소 · 선택 완료) — 정적 셸은 1회 생성, 이후 숫자·활성 상태만 갱신 */
-  foot.innerHTML=`<span class="grow"></span><span class="scope-foot-total" id="scope-foot-total"></span><button class="btn" data-close>취소</button><button class="btn btn-primary" id="scope-done" disabled>선택 완료</button>`;
+  /* 하단 고정 액션 바(선택 개수 · 취소 · 적용) — 정적 셸은 1회 생성, 이후 숫자·활성 상태만 갱신 */
+  foot.innerHTML=`<span class="grow"></span><span class="scope-foot-total" id="scope-foot-total"></span><button class="btn" data-close>취소</button><button class="btn btn-primary" id="scope-done">적용</button>`;
   const totalEl=foot.querySelector('#scope-foot-total'),clearBtn=o.querySelector('#sr-clear'),doneBtn=foot.querySelector('#scope-done');
   function drawCounts(){
    const n=selSet.size;
    totalEl.innerHTML=n?`<b class="num">${fmt(n)}</b>개 선택`:'선택한 화면 없음';
-   clearBtn.disabled=!n;doneBtn.disabled=!n;
+   clearBtn.disabled=!n; /* [적용]은 0개여도 활성 — 대상 없이 저장 허용 */
   }
   /* 좌·우 목록과 개수를 한 번에 맞춘다 */
   const sync=()=>{drawBody();renderSel();};
   foot.querySelector('[data-close]').onclick=()=>ov.remove();
-  doneBtn.onclick=()=>{if(doneBtn.disabled)return;state.scopes.splice(0,state.scopes.length,...selToScopes());state.onChange&&state.onChange();ov.remove();};
+  doneBtn.onclick=()=>{
+   const apply=()=>{state.scopes.splice(0,state.scopes.length,...selToScopes());state.onChange&&state.onChange();ov.remove();};
+   if(!selSet.size&&state.live)return confirmSaveNoTarget(apply);
+   apply();
+  };
   clearBtn.onclick=()=>{if(!selSet.size)return;const prev=[...selSet];selSet.clear();sync();
    toast(`선택한 화면 ${fmt(prev.length)}개를 모두 해제했어요.`,{action:'실행 취소',onAction:()=>{if(!ov.isConnected)return;prev.forEach(id=>selSet.add(id));sync();}});};
   /* ── 우측: 선택된 화면 — 매장별 그룹 · 접기/펼치기 · 개별/매장 단위 해제 · 선택 화면만 검색 ── */

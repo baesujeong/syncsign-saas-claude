@@ -47,6 +47,8 @@ Program 편성표     { id, name, broadcast:boolean, scopes:Scope[], blocks:Bloc
   실제 적용 화면은 `scopeIds()`로 **중복 제거한 고유 panel id 집합**으로 계산합니다(클라이언트 계산).
 - **Program.broadcast** = "송출하기" 실행 여부. 목록 상태값은 `broadcast` + 편성 기간으로 파생
   (`-`=미송출 / 송출 중 / 종료). `progStatus()` 참고. **예약 상태 없음** — 송출은 [송출하기]를 누른 순간 시작된다(§17 「예약 송출 없음」).
+- **송출 대상 없이 등록 가능(2026-12-17)** — `scopes=[]`로 편성표를 저장할 수 있다(목록 송출 대상 `미지정`, 상태 `-`). 송출 대상 선택 Modal의 [적용]도 0개에서 활성.
+  [송출하기]만 대상(실제 화면 1개 이상)이 필요하다. **송출 중** 편성표의 대상을 모두 해제하면 확인 후 `broadcast=false`(미송출)로 전환한다 — 대상 없는 '송출 중' 상태는 두지 않는다.
 
 ## 4. Mock 데이터 위치 & API로 교체할 데이터
 
@@ -67,6 +69,7 @@ Program 편성표     { id, name, broadcast:boolean, scopes:Scope[], blocks:Bloc
 | `commitProgram(broadcast)` | 편성표 저장/송출 | 신규 POST · 수정 PUT · `broadcast=true`면 송출 API. **`progSnapshot()` 반환값이 서버로 보낼 payload 형태** |
 | `progRowMenu`/`updateProgBulk`의 삭제 | 편성표 삭제 | DELETE |
 | `p.broadcast=false` (⋯ "송출 중단") | 송출 중단 | 송출 중단 API |
+| `openTargetDrawer` [송출 화면 변경] | 목록에서 송출 대상 즉시 변경 | PUT(scopes). 송출 중 편성표의 대상을 모두 해제하면 송출 중단도 함께 처리(`broadcast=false`) |
 | `deletePanel` | 화면 삭제 | DELETE |
 | `renamePanel` | 화면 이름 변경 | PUT |
 | `openStbModal`(연결/재연결) | 셋탑 연결 | 연결 코드 검증/등록 API — **이번 출시 버전은 미사용**(`STB_CODE_PAIRING=false`, 아래 참고) |
@@ -460,12 +463,12 @@ Program 편성표     { id, name, broadcast:boolean, scopes:Scope[], blocks:Bloc
 
 ## 19. 송출 대상 선택 Modal — 듀얼 리스트 (`app/mod-panels.js` `openScopePicker`)
 
-- **데이터·저장 형식 변경 없음.** 선택은 기존처럼 화면 ID Set(`selSet`)이고, [선택 완료] 시 `selToScopes()`로 `scopes`에 반영된다(서버 payload 동일).
+- **데이터·저장 형식 변경 없음.** 선택은 기존처럼 화면 ID Set(`selSet`)이고, [적용] 시 `selToScopes()`로 `scopes`에 반영된다(서버 payload 동일).
 - 하단의 선택 항목 칩 나열을 제거하고 모달 한 장을 좌·우로 나눔(너비 1080px, 높이 고정, 좌·우 목록만 각각 스크롤):
   - 좌측 약 62%(`.scope-left`): 기존 선택 목록 — 전체/미지정/지역→매장→화면/그룹, 검색, 매장 단위·개별 선택, Indeterminate, 접기/펼치기, 화면 상태 점.
   - 우측 약 38%(`.scope-right`, `renderSel`): 선택된 화면 — 제목 줄에 `N개` + 오른쪽 끝 [전체 해제](텍스트 버튼 `#sr-clear`, 0개면 비활성, 실행 취소), 선택 화면만 검색, 매장별 그룹(선택 수, 일부면 `선택/전체`), 접기/펼치기(매장 3곳 이하면 기본 펼침).
     해제는 매장 그룹 ×(`data-sdrms`: 그 매장 선택 전체, 실행 취소)와 화면 ×(`data-sdrm`: 화면 1개)가 같은 아이콘 버튼(`.sd-rm`)이며 aria-label·title로 범위를 구분.
-  - 하단 고정 액션 바(`#scope-foot`): 선택 개수 · [취소] · [선택 완료].
+  - 하단 고정 액션 바(`#scope-foot`): 선택 개수 · [취소] · [적용]. [적용]은 0개여도 활성(대상 없이 저장 허용, 2026-12-17). `state.live=true`로 열고 0개로 완료하면 `confirmSaveNoTarget()` 확인 얼럿을 먼저 띄운다(편집기 [저장]과 같은 얼럿: "송출 대상 없이 저장할까요?" · 취소/저장).
 - 매장 행: 선택 개수 표시(일부 선택 = `선택 / 전체`). 매장명 뒤 '전체' 접미사·설명 문구 제거.
 - 검색: 지역 구분 없는 매장 평면 목록 30곳씩 페이지. 일괄 선택은 결과 요약 줄 오른쪽 텍스트 버튼 [검색 결과 전체 선택/해제] 하나(페이지 단위 선택은 2026-12 제거). 검색어 없을 때 지역 내 매장은 40곳씩 [더 보기].
   - 검색 범위(2026-12-15): **매장명 · 화면명**만. 지역명·그룹명은 검색하지 않는다(검색 중에는 그룹 섹션 숨김). 안내 문구 「매장 · 화면명 검색」.
