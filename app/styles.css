@@ -2881,6 +2881,14 @@ button.scope-chev-btn:hover{background:var(--border);color:var(--text-2)}
 .scope-foot .grow{flex:1}
 .scope-foot-total{margin-right:8px;font-size:13px;color:var(--text-3);white-space:nowrap}
 .scope-foot-total b{font-size:14px;font-weight:600;color:var(--text-2);margin-right:1px}
+/* 편성 대상 변경 확인 얼럿(moveCheck) — 시안 규격: 폭 440 · 여백 28 · 제목 20 · 본문 15/1.55 · 버튼 좌우 22 */
+.mv-modal .modal-head{padding:28px 28px 0}
+.mv-modal .modal-head h2{font-size:20px;line-height:1.25;letter-spacing:-.02em}
+.mv-modal .modal-head .sub{font-size:15px;line-height:1.55}
+.mv-modal .modal-foot{padding:20px 28px 24px}
+.mv-modal .modal-foot .btn{padding:0 22px;border-radius:10px}
+.mv-em{font-weight:700}
+.mv-notice{display:block;margin-bottom:8px;font-weight:600;color:var(--amber)}
 .scope-foot .btn{min-width:88px}
 
 /* 편성표 편집기 상단 송출 대상 요약 — 한 줄 고정(높이 52px), 화면 수만 Primary로 강조 */

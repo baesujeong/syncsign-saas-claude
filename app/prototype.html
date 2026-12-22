@@ -3367,10 +3367,12 @@ function renderDashboard(root){
 }
 </script>
 <script>
-/* ═══ 딥링크 라우터: #dash #products #editor #panels #walls #schedule #schedule-month #library #playlists #pledit #templates #stores #stores-call #users #mypage #support #signup #google-signup #invite-signup #forgot #reset #onboarding #tour · 데모 #demo-cardfail #demo-upfail ═══ */
+/* ═══ 딥링크 라우터: #dash #products #editor #panels #walls #schedule #schedule-month #library #playlists #pledit #templates #stores #stores-call #users #mypage #support #signup #google-signup #invite-signup #forgot #reset #onboarding #tour · 데모 #demo-cardfail #demo-upfail #demo-sched-fail #demo-sched-locked #demo-sched-conflict ═══ */
 window.__runDemo=function(h){
  if(h==='demo-cardfail'){showPage('library');setTimeout(()=>{const c=LIB.find(x=>x.type==='image');if(c){c.name='바리스타 챔피언십.jpg';c.size='5.1MB';c.error=true;c.g='linear-gradient(135deg,#2A2F36,#15181D)';LIB=[c,...LIB.filter(x=>x!==c)];drawLib();}},250);return true;}
  if(h==='demo-upfail'){showPage('library');setTimeout(()=>{window.__upFail=true;simulateUpload();},350);return true;}
+ /* 편성일정 송출 대상 변경 예외(1회) — fail: 저장 실패 · locked: 기존 편성표에서 제외 불가 · conflict: 확인 후 다른 사용자 변경 (mod-panels.js runMove) */
+ if(/^demo-sched-(fail|locked|conflict)$/.test(h)){window.__schedDemo=h.slice(11);showPage('schedule');return true;}
  return false;
 };
 window.addEventListener('hashchange',()=>{if(!$('#app').hidden)window.__runDemo((location.hash||'').replace(/^#/,'').trim());});

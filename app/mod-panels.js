@@ -386,10 +386,11 @@ function openModal(html,{width='480px',cls='',onMount}={}){
  ov.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>ov.remove());
  onMount&&onMount(ov);return ov;
 }
-function confirmDialog({title,desc,confirmText=t('common.confirm'),danger=false,onConfirm}){
+/* cls·width: 특정 얼럿만 시안 규격으로 다듬을 때(기본값이면 기존과 동일) */
+function confirmDialog({title,desc,confirmText=t('common.confirm'),danger=false,onConfirm,cls='',width='420px'}){
  openModal(`<div class="modal-head"><div><h2>${title}</h2><div class="sub">${desc}</div></div></div>
  <div class="modal-foot"><span class="grow"></span><button class="btn" data-close>취소</button><button class="btn ${danger?'btn-danger':'btn-primary'}" id="cf-ok">${confirmText}</button></div>`,
- {width:'420px',onMount:ov=>ov.querySelector('#cf-ok').onclick=function(){const cx=ov.querySelector('[data-close]');if(cx)cx.disabled=true;const go=()=>{ov.remove();onConfirm&&onConfirm()};window.LoadUX?window.LoadUX.btn(this,go):go();}});
+ {width,cls,onMount:ov=>ov.querySelector('#cf-ok').onclick=function(){const cx=ov.querySelector('[data-close]');if(cx)cx.disabled=true;const go=()=>{ov.remove();onConfirm&&onConfirm()};window.LoadUX?window.LoadUX.btn(this,go):go();}});
 }
 const STB_IC=w=>`<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0V7ZM12 16v5"/></svg>`;
 const thumbHtml=(p,big,fav='',forceWall)=>{
@@ -1709,6 +1710,108 @@ function progScopeSummary(p){
 }
 const progPeriodLabel=p=>{const pr=progPeriod(p);return pr?`${fmtDot(pr.sd)} ~ ${pr.ed?fmtDot(pr.ed):'무기한'}`:'일정 없음';};
 function repeatLabel(days){const d=[...(days||[])].sort((a,b)=>a-b);if(!d.length)return'반복 없음';if(d.length===7)return'매일';if(d.join()==='0,1,2,3,4')return'평일';if(d.join()==='5,6')return'주말';return d.map(i=>REPEAT_N[i]).join('·');}
+/* ═══════════ 송출 중 화면의 편성 대상 변경 (2026-12-22) ═══════════
+   정책: 한 화면은 송출 중인 편성표 하나에서만 송출한다(같은 화면을 두 편성표가 함께 송출하지 않음).
+   · 다른 편성표에서 송출 중인 화면도 송출 대상으로 고를 수 있다. 선택 Modal은 막지 않고 하단 개수 옆에 「다른 편성 송출 중 N개」만 표시한다.
+   · 이 편성표가 실제로 송출에 반영되는 시점에 확인 얼럿(moveCheck)을 띄우고, [변경하기]를 누른 경우에만
+     기존 편성표의 송출 대상에서 그 화면만 빼고 이 편성표로 옮긴다. 기존 편성표의 일정·콘텐츠·기간·반복은 바꾸지 않는다.
+     확인 시점: 편집기 [송출하기] · 송출 중 편성표 [저장] · 목록 ⋯ [송출하기] · 목록 Drawer [송출 화면 변경](송출 중 편성표).
+     미송출로 저장할 때는 옮기지 않는다(옮기면 그 화면이 아무 편성도 송출하지 않게 됨). 나중에 송출할 때 같은 확인을 거친다.
+   · '송출 중' = progStatus().k==='live'. 미송출·종료 편성표는 송출하지 않으므로 충돌로 보지 않는다.
+   · 기존 편성표에 남는 화면이 없으면 그 편성표는 미송출(broadcast=false)로 전환한다(대상 없는 '송출 중'을 두지 않는 기존 규칙과 같음).
+   · 한 화면이 송출 중 편성표 여러 개에 함께 들어 있는 비정상 데이터는 그 편성표 모두에서 뺀다. */
+const isLiveProg=p=>progStatus(p).k==='live';
+const escN=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+/* 편성표 이름 목록 — 2개까지 보여주고 나머지는 '외 N개' */
+const progNames=list=>list.slice(0,2).map(p=>`'${escN(p.name||'제목 없는 편성표')}'`).join(', ')+(list.length>2?` 외 ${fmt(list.length-2)}개`:'');
+/* 화면 id → 그 화면을 송출 중인 다른 편성표 목록(selfId 편성표 제외). 목록이 2개 이상이면 비정상 중복 데이터 */
+function liveOwners(selfId){
+ const m=new Map();
+ PROGRAMS.forEach(p=>{if(p.id===selfId||!isLiveProg(p))return;progUnique(p).forEach(id=>{if(!m.has(id))m.set(id,[]);m.get(id).push(p);});});
+ return m;
+}
+/* 이 편성표 화면 중 다른 편성표에서 송출 중인 화면 id */
+function movedIds(prog){const o=liveOwners(prog.id);return progUnique(prog).filter(id=>o.has(id));}
+/* scopes에서 drop(화면 id Set)만 뺀 scopes — drop과 겹치지 않는 범위는 그대로 두고, 겹치는 범위만 남은 화면으로 풀어 쓴다.
+   전체 범위는 미지정·매장 단위로 풀어 drop이 없는 매장은 매장 범위로 남긴다. 결과의 고유 화면 = 원래 고유 화면 − drop.
+   주의: 풀어 쓴 전체·매장·그룹 범위는 이후 새로 등록되는 화면을 자동으로 포함하지 않는다(HANDOFF §22 확인 필요). */
+function scopesWithout(scopes,drop){
+ const out=[];
+ const pushIds=ids=>ids.forEach(id=>{if(!drop.has(id))out.push({type:'panel',id});});
+ (scopes||[]).forEach(sc=>{
+  const ids=scopeIds(sc);
+  if(!ids.some(id=>drop.has(id))){out.push({...sc});return;}
+  if(sc.type!=='all'){pushIds(ids);return;}
+  const covered=new Set();
+  [{type:'unassigned'},...STORES.map(st=>({type:'store',id:st.id}))].forEach(u=>{
+   const uids=scopeIds(u);if(!uids.length)return;uids.forEach(id=>covered.add(id));
+   if(uids.some(id=>drop.has(id)))pushIds(uids);else out.push(u);});
+  pushIds(ids.filter(id=>!covered.has(id)));
+ });
+ /* 같은 범위·이미 다른 범위에 포함된 개별 화면은 한 번만 남긴다 */
+ const unit=new Set(),seen=new Set();
+ out.forEach(sc=>{if(sc.type!=='panel')scopeIds(sc).forEach(id=>unit.add(id));});
+ return out.filter(sc=>{const k=sc.type+':'+(sc.id||'');if(seen.has(k)||(sc.type==='panel'&&unit.has(sc.id)))return false;seen.add(k);return true;});
+}
+/* 기존 편성표 버전 — 확인 시점과 반영 시점 사이의 변경(삭제·수정·다른 사용자 변경)을 알아내는 용도.
+   TODO(API): 서버가 주는 편성표 버전(수정 시각 등)으로 대체 */
+const progSig=p=>JSON.stringify([p.broadcast,p.scopes,p.blocks]);
+/* 이 편성표(prog)를 송출할 때 옮겨 올 화면 계획 — 계산만 하고 데이터는 바꾸지 않는다.
+   total: 이 편성표 고유 화면 수 · moved: 다른 편성표에서 송출 중인 화면 id
+   changes: 기존 편성표별 { prog, ids(뺄 화면), scopes(뺀 뒤 범위), sig(확인 시점 버전), emptied(남는 화면 없음) } */
+function progMovePlan(prog){
+ const owners=liveOwners(prog.id),mine=progUnique(prog),moved=mine.filter(id=>owners.has(id)),by=new Map();
+ moved.forEach(id=>owners.get(id).forEach(p=>{if(!by.has(p))by.set(p,new Set());by.get(p).add(id);}));
+ const changes=[...by].map(([p,ids])=>{const scopes=scopesWithout(p.scopes,ids);return{prog:p,ids,scopes,sig:progSig(p),emptied:!progUnique({scopes}).length};});
+ return{prog,total:mine.length,moved,changes};
+}
+const movePlanKey=pl=>JSON.stringify([[...pl.moved].sort(),pl.changes.map(c=>[c.prog.id,c.sig]).sort()]);
+const movedTail=plan=>plan&&plan.moved.length?` 다른 편성일정에서 ${fmt(plan.moved.length)}개 화면을 옮겨 왔어요.`:'';
+/* 송출 반영 전 확인 — 옮길 화면이 없으면 바로 commit(plan). 있으면 확인 얼럿 → [변경하기]에서만 runMove. [취소]는 아무것도 바꾸지 않는다
+   (편집 중인 편성표·선택 Modal의 입력과 선택도 그대로).
+   prog: 반영될 송출 대상이 담긴 편성표 · isNew: 문구용('새 편성일정'/'이 편성일정') · commit(plan): 이 편성표 반영(저장·송출)
+   recheck: 확인하는 동안 기존 편성표가 바뀌어 다시 계산한 경우 안내 문구를 붙인다 */
+function moveCheck(prog,isNew,commit,recheck){
+ const plan=progMovePlan(prog);
+ if(!plan.moved.length)return commit(plan);
+ /* 문구(2026-12-22 확정) — 화면 1개 선택 / 여러 개 모두 송출 중 / 여러 개 중 일부만 송출 중, 두 문장을 줄바꿈.
+    화면 이름은 쓰지 않고 개수만 쓴다. 기존 편성표를 수정하는 경우(목록 ⋯ 송출하기 · Drawer · 송출 중 편성표 저장)는 '새 일정' 대신 '이 일정' */
+ const m=plan.moved.length,n=plan.total,dest=`${isNew?'새':'이'} 일정이 송출돼요.`,mb=`<b class="mv-em">${fmt(m)}개 화면</b>`;
+ const desc=n===1?`선택한 화면이 현재 다른 편성일정에 송출 중이에요.<br>변경하면 기존 편성일정에서 즉시 제외되고, ${dest}`
+  :m===n?`선택한 ${mb}이 다른 편성일정에서 송출 중이에요.<br>변경하면 기존 편성일정에서 즉시 제외되고, ${dest}`
+  :`선택된 ${fmt(n)}개 화면 중 ${mb}이 다른 편성일정에서 송출 중이에요.<br>변경하면 ${fmt(m)}개 화면은 기존 편성일정에서 즉시 제외되고, ${dest}`;
+ confirmDialog({title:'송출 화면을 변경할까요?',
+  desc:(recheck?'<span class="mv-notice">확인하는 동안 다른 편성일정이 변경돼 대상 화면을 다시 계산했어요.</span>':'')+desc,
+  confirmText:n===1?'변경':`${fmt(m)}개 화면 변경`,danger:true,cls:'mv-modal',width:'440px',onConfirm:()=>runMove(plan,isNew,commit)});
+}
+/* [MOCK DEMO] 서버 없이 예외 흐름을 보기 위한 1회용 스위치 — 딥링크 #demo-sched-fail · #demo-sched-locked · #demo-sched-conflict
+   (prototype.html __runDemo가 window.__schedDemo를 설정). TODO(API): 연동 시 제거하고 서버 응답(실패·거절·충돌)으로 같은 분기를 탄다 */
+const takeSchedDemo=k=>{if(window.__schedDemo!==k)return false;window.__schedDemo='';return true;};
+/* [MOCK DEMO] 확인 후 반영 직전에 다른 사용자가 기존 편성표에서 화면 1개를 먼저 뺀 상황 */
+function demoOtherUserEdit(plan){const c=plan.changes[0];if(!c)return;c.prog.scopes=scopesWithout(c.prog.scopes,new Set([[...c.ids][0]]));if(!progUnique(c.prog).length)c.prog.broadcast=false;}
+/* [변경하기] 후 반영 — 반영 직전에 계획을 다시 계산해 확인 시점과 다르면(기존 편성표 삭제·수정, 다른 사용자의 변경)
+   아무것도 바꾸지 않고 새 계획으로 다시 확인받는다. 실패·거절이면 아무것도 바꾸지 않는다.
+   반영은 기존 편성표 제외와 이 편성표 commit을 한 번에 하고, 도중에 오류가 나면 기존 편성표를 원래대로 되돌린다.
+   TODO(API): 서버는 「이 편성표 저장·송출 + 기존 편성표 송출 대상 제외」를 한 요청·한 트랜잭션으로 처리해야 한다.
+   확인 시점의 기존 편성표 버전(progSig 자리)을 함께 보내 그 사이 바뀌었으면 충돌로 거절하고, 실패·거절 시 기존 편성표는 바뀌지 않아야 한다.
+   기존 편성표에서 먼저 빼고 나중에 등록하는 두 번의 요청으로 나누지 않는다. 같은 화면을 동시에 옮기는 요청도 이 버전 확인으로 막는다. */
+function runMove(plan,isNew,commit){
+ if(takeSchedDemo('conflict'))demoOtherUserEdit(plan);
+ if(movePlanKey(progMovePlan(plan.prog))!==movePlanKey(plan))return moveCheck(plan.prog,isNew,commit,true);
+ const failMsg='변경 내용을 저장하지 못했어요. 기존 편성일정은 바뀌지 않았어요. 잠시 후 다시 시도해주세요.';
+ if(takeSchedDemo('fail'))return toast(failMsg,{err:true});
+ if(takeSchedDemo('locked'))return toast(`${progNames([plan.changes[0].prog])}에서 화면을 제외할 수 없어 변경하지 않았어요. 해당 편성일정 상태를 확인한 뒤 다시 시도해주세요.`,{err:true});
+ const bak=plan.changes.map(c=>[c.prog,c.prog.scopes,c.prog.broadcast]),progsBak=PROGRAMS.slice();
+ try{
+  plan.changes.forEach(c=>{c.prog.scopes=c.scopes;if(c.emptied)c.prog.broadcast=false;});
+  commit(plan);
+ }catch(e){
+  bak.forEach(([p,sc,b])=>{p.scopes=sc;p.broadcast=b;});PROGRAMS=progsBak;
+  return toast(failMsg,{err:true});
+ }
+ const stop=plan.changes.filter(c=>c.emptied).map(c=>c.prog);
+ if(stop.length)toast(`남은 화면이 없어 ${progNames(stop)} 송출을 중단했어요.`);
+}
 /* 데모 편성표 시드 — 상태가 골고루 나오도록 (편성표마다 여러 일정 포함) */
 /* [MOCK DATA] 데모 편성표 시드. TODO(API): 편성표 목록은 서버 조회(GET)로 대체. */
 function seedPrograms(){
@@ -1870,8 +1973,11 @@ function openTargetDrawer(prog){
   renderList();
   wrap.querySelector('[data-close]').onclick=()=>wrap.remove();
   const qi=wrap.querySelector('#tgt-q');qi.value=q;qi.oninput=()=>{q=qi.value;renderList();};
-  /* 목록에서 바로 수정 = 즉시 반영. TODO(API): 송출 대상 변경 PUT. 송출 중 편성표의 대상을 모두 해제하면 송출 중단(미송출 전환) */
-  wrap.querySelector('#tgt-change').onclick=()=>openScopePicker({scopes:prog.scopes,live:progStatus(prog).k==='live',onChange:()=>{
+  /* 목록에서 바로 수정 = 즉시 반영. TODO(API): 송출 대상 변경 PUT. 송출 중 편성표의 대상을 모두 해제하면 송출 중단(미송출 전환).
+     송출 중 편성표는 [적용]이 곧 송출 반영이므로, 다른 편성표에서 송출 중인 화면이 들어오면 moveCheck 확인 후 반영(같은 요청에서 처리, runMove 참고) */
+  wrap.querySelector('#tgt-change').onclick=()=>openScopePicker({scopes:prog.scopes,live:isLiveProg(prog),selfId:prog.id,
+   beforeApply:(next,go)=>isLiveProg(prog)?moveCheck({...prog,scopes:next},false,plan=>{go();if(plan.moved.length)toast(movedTail(plan).trim());}):go(),
+   onChange:()=>{
    const stopped=!prog.scopes.length&&progStatus(prog).k==='live';if(stopped)prog.broadcast=false;
    q='';build();if(typeof drawProgFilters==='function')drawProgFilters();if(typeof drawProgList==='function')drawProgList();
    if(stopped)toast(`'${prog.name||'편성표'}' 송출 대상이 없어 송출을 중단했어요.`);}});
@@ -1905,7 +2011,7 @@ function progRowMenu(anchor,p){
      if(!p.blocks||!p.blocks.length){toast('송출하려면 일정을 한 개 이상 등록해주세요.',{err:true});return}
      if(!progUnique(p).length){toast('송출할 화면(대상)을 먼저 지정해주세요.',{err:true});return}
      const pr=progPeriod(p);if(pr&&pr.ed&&pr.ed<PROG_NOW){toast('편성 종료일이 지났어요. 편집에서 편성 기간을 먼저 수정해주세요.',{err:true});return}
-     confirmStartNow(pr&&pr.sd,()=>wxLocPreflight(p,()=>{progStartToday(p);p.broadcast=true;drawProgFilters();drawProgList();toast(`'${p.name||'편성표'}' 송출을 시작했어요.`);}));}}];
+     confirmStartNow(pr&&pr.sd,()=>wxLocPreflight(p,()=>moveCheck(p,false,plan=>{progStartToday(p);p.broadcast=true;drawProgFilters();drawProgList();toast(`'${p.name||'편성표'}' 송출을 시작했어요.`+movedTail(plan));})));}}];
    if(st.k==='live')return[{label:'송출 중단',icon:IC.liveoff,onClick:()=>{p.broadcast=false;drawProgFilters();drawProgList();toast(`'${p.name||'편성표'}' 송출을 중단했어요.`);}}];
    return[];})(),
   'sep',
@@ -1940,13 +2046,13 @@ const blockCfg=b=>({edit:b,days:curProg.blocks.filter(x=>x.gid===b.gid).map(x=>x
 /* 상단 송출 대상 요약 — [아이콘] 송출 대상 · N개 화면 ……… [대상 변경](오른쪽 끝) 한 줄(칩 나열 없음).
    선택이 수천 개여도 높이·폭이 바뀌지 않는다. 상세 구성 확인·수정은 대상 선택 Modal(openScopePicker)에서 한다. */
 function renderProgTargets(){
- const el=$('#prog-targets'),n=progUnique(curProg).length;
+ const el=$('#prog-targets'),n=progUnique(curProg).length,mv=n?movedIds(curProg).length:0;
  el.innerHTML=`<span class="sc-tg-ic" aria-hidden="true">${IC.monitor}</span><span class="sc-tg-label">송출 대상</span>
   ${n?`<span class="sc-tg-count"><b class="num">${fmt(n)}</b>개 화면</span>`
      :`<span class="sc-tg-count none">선택한 화면 없음</span>`}
-  ${n?'':`<span class="sc-tg-hint">${IC.info}이 편성표의 <b>모든 일정</b>이 선택한 화면에 함께 적용돼요.</span>`}
+  ${n?(mv?`<span class="sc-tg-hint">${IC.info}<span>다른 편성일정에서 송출 중인 화면 <b class="num">${fmt(mv)}</b>개 포함</span></span>`:''):`<span class="sc-tg-hint">${IC.info}이 편성표의 <b>모든 일정</b>이 선택한 화면에 함께 적용돼요.</span>`}
   <button class="btn btn-sm sc-tg-pick" id="prog-pick">${n?'대상 변경':'화면 선택하기'}</button>`;
- el.querySelector('#prog-pick').onclick=()=>openScopePicker({scopes:curProg.scopes,onChange:renderProgTargets});
+ el.querySelector('#prog-pick').onclick=()=>openScopePicker({scopes:curProg.scopes,selfId:curProg.id,onChange:renderProgTargets});
 }
 function renderProgCal(){
  const head=$('#cal-head'),gridEl=$('#cal-grid'),blocks=curProg.blocks;
@@ -2070,9 +2176,8 @@ function openBlockSide(cfg){
 }
 function progSnapshot(){const p=curProg;return {id:p.id,name:($('#prog-name').value||'').trim(),active:p.active,broadcast:!!p.broadcast,scopes:p.scopes.map(x=>({...x})),blocks:p.blocks.map(b=>({...b}))};}
 function requireProgName(){const inp=$('#prog-name');inp.focus();inp.select();inp.classList.add('flash');setTimeout(()=>inp.classList.remove('flash'),1400);toast('편성표명을 입력해주세요.',{err:true});}
-/* 편성표 저장/송출 확정. TODO(API): 신규→POST · 수정→PUT · broadcast=true면 송출 API 호출.
-   progSnapshot()이 서버로 보낼 payload(편성표 1건) 형태다. 지금은 PROGRAMS 배열에 반영. */
-function commitProgram(broadcast){
+/* 저장·송출 뒤 상태가 반영된 편성표(서버 payload 형태)와 송출 중단 여부 — 저장 전 확인(saveProgram)과 commitProgram이 같은 계산을 쓴다 */
+function progCommitData(broadcast){
  const clean=progSnapshot();let stopped=false;
  if(broadcast)clean.broadcast=true; /* 송출하기 실행 → 송출 중 (시작일은 confirmStartNow에서 오늘 이전으로 맞춰짐) */
  else{/* 저장(미송출 방향): 종료였던 편성표를 유효 기간으로 수정하면 미송출로 전환 (그 외에는 기존 상태 유지) */
@@ -2081,11 +2186,18 @@ function commitProgram(broadcast){
   if(wasEnded&&!newEnded)clean.broadcast=false;
   /* 송출 대상 없이 저장: 송출 중이던 편성표는 미송출로 전환(대상 없는 송출 중 상태는 두지 않음 — saveProgram에서 확인 후 진입) */
   if(!clean.scopes.length&&progStatus(clean).k==='live'){clean.broadcast=false;stopped=true;}}
+ return{clean,stopped};
+}
+/* 편성표 저장/송출 확정. TODO(API): 신규→POST · 수정→PUT · broadcast=true면 송출 API 호출.
+   progSnapshot()이 서버로 보낼 payload(편성표 1건) 형태다. 지금은 PROGRAMS 배열에 반영.
+   plan: moveCheck가 넘긴 옮기기 계획 — 다른 편성표에서 옮겨 온 화면이 있으면 같은 요청에서 처리해야 한다(runMove TODO(API)) */
+function commitProgram(broadcast,plan){
+ const{clean,stopped}=progCommitData(broadcast);
  if(curProg._isNew)PROGRAMS.unshift(clean);else{const i=PROGRAMS.indexOf(curProg._orig);if(i>=0)PROGRAMS[i]=clean;else PROGRAMS.unshift(clean);}
  backToSchedList();
- toast(broadcast?`${fmt(progUnique(clean).length)}개 화면에 '${clean.name}' 편성표를 송출했어요.`
+ toast((broadcast?`${fmt(progUnique(clean).length)}개 화면에 '${clean.name}' 편성표를 송출했어요.`
   :stopped?`송출 대상이 없어 '${clean.name}' 송출을 중단하고 저장했어요.`
-  :(curProg._isNew?'편성표를 저장했어요. 송출하기 전까지는 실제로 재생되지 않아요.':'변경사항을 저장했어요.'));
+  :(curProg._isNew?'편성표를 저장했어요. 송출하기 전까지는 실제로 재생되지 않아요.':'변경사항을 저장했어요.'))+movedTail(plan));
 }
 function saveProgram(broadcast){
  curProg.name=($('#prog-name').value||'').trim();
@@ -2097,14 +2209,17 @@ function saveProgram(broadcast){
   openModal(`
    <div class="modal-head"><div><h2>송출할 화면을 선택해주세요</h2><div class="sub">현재 편성표에 송출 대상이 지정되지 않았어요. 화면을 선택한 후 송출해주세요.</div></div><button class="icon-btn" data-close aria-label="닫기">${IC.x}</button></div>
    <div class="modal-foot"><span class="grow"></span><button class="btn" data-close>취소</button><button class="btn btn-primary" id="prog-nt-pick">화면 선택하기</button></div>`,
-  {width:'440px',onMount:ov=>{ov.querySelector('#prog-nt-pick').onclick=()=>{ov.remove();openScopePicker({scopes:curProg.scopes,onChange:renderProgTargets});};}});
+  {width:'440px',onMount:ov=>{ov.querySelector('#prog-nt-pick').onclick=()=>{ov.remove();openScopePicker({scopes:curProg.scopes,selfId:curProg.id,onChange:renderProgTargets});};}});
   return;
  }
- if(broadcast)return confirmStartNow(progPeriod(curProg)?.sd,()=>wxLocPreflight(curProg,()=>{progStartToday(curProg);commitProgram(true);}));
+ /* 송출: 시작일 확인 → 날씨 위치 확인 → 다른 편성표 화면 옮기기 확인(moveCheck) → 반영. 중간에 취소하면 편집 내용은 그대로 */
+ if(broadcast)return confirmStartNow(progPeriod(curProg)?.sd,()=>wxLocPreflight(curProg,()=>moveCheck(curProg,curProg._isNew,plan=>{progStartToday(curProg);commitProgram(true,plan);})));
  /* 저장은 송출 대상 없이도 가능. 단, 송출 중인 편성표의 대상을 모두 해제했다면 송출 중단(미송출 전환)을 먼저 확인 */
  if(!curProg.scopes.length&&curProg._orig&&progStatus(curProg._orig).k==='live')
   return confirmSaveNoTarget(()=>commitProgram(false));
- commitProgram(broadcast);
+ /* 송출 중 편성표의 저장은 곧 송출 반영 → 다른 편성표에서 송출 중인 화면이 들어 있으면 옮기기 확인. 미송출 저장은 옮기지 않는다 */
+ if(isLiveProg(progCommitData(false).clean))return moveCheck(curProg,false,plan=>commitProgram(false,plan));
+ commitProgram(false);
 }
 /* 송출 중 편성표의 송출 대상을 모두 비우고 저장할 때의 확인 얼럿 — 편성표 편집기 [저장] · 목록 Drawer 대상 선택 Modal [적용] 공용 */
 function confirmSaveNoTarget(onConfirm){
@@ -2152,7 +2267,9 @@ $$('#cal-mode [data-calm]').forEach(b=>b.onclick=()=>{pcalMode=b.dataset.calm;re
    · 하단 고정 액션 바: 선택 화면 수 + [전체 해제] + [취소] + [적용] — 선택 항목 칩 나열은 쓰지 않는다(대량 선택 대응)
    · 좌·우 목록과 개수는 같은 selSet을 보고 sync()로 함께 갱신된다. 두 영역은 높이가 같고 목록만 각각 스크롤된다.
    · 0개 선택도 [적용] 가능(2026-12-17) — 송출 대상 없이 편성표를 등록·저장하고 나중에 지정한다(scopes=[] → 목록 '미지정').
-     state.live=true(송출 중 편성표를 바로 수정하는 경우)에서 0개로 완료하면 confirmSaveNoTarget() 확인을 먼저 받는다. 실제 중단 처리는 호출부 onChange. */
+     state.live=true(송출 중 편성표를 바로 수정하는 경우)에서 0개로 완료하면 confirmSaveNoTarget() 확인을 먼저 받는다. 실제 중단 처리는 호출부 onChange.
+   · 다른 편성표에서 송출 중인 화면(2026-12-22): 선택은 막지 않고 하단 개수 옆에 그 개수만 표시(화면 행에는 표시하지 않음).
+     state.selfId = 편집 중인 편성표 id(자기 자신은 제외). state.beforeApply(next, apply) = [적용] 전 확인 훅(목록 Drawer의 moveCheck) */
 function openScopePicker(state){
  let q='',qPage=1,qPanelMore=0,qType='all';   /* qType: 검색 결과 유형 칩(all|store|panel) */
  const SEARCH_PAGE=30,REGION_STEP=40,PANEL_STEP=30;
@@ -2167,6 +2284,7 @@ function openScopePicker(state){
  const ALL_CNT=ALL_IDS.length;
  const UNASSIGNED=schedByStore[NO_STORE_KEY]||[];
  const regionPanels=region=>region.storeIds.reduce((n,sid)=>n+storePanels(sid).length,0);
+ const owners=liveOwners(state.selfId); /* 화면 id → 그 화면을 송출 중인 다른 편성표 */
  /* ── 실제 선택은 개별 화면 ID 기준(중복 자동 제거). 매장/그룹/전체는 이 집합을 조작하는 편의 토글일 뿐 ── */
  const selSet=new Set();
  (state.scopes||[]).forEach(sc=>scopeIds(sc).forEach(id=>selSet.add(id)));
@@ -2316,15 +2434,18 @@ function openScopePicker(state){
   const totalEl=foot.querySelector('#scope-foot-total'),clearBtn=o.querySelector('#sr-clear'),doneBtn=foot.querySelector('#scope-done');
   function drawCounts(){
    const n=selSet.size;
-   totalEl.innerHTML=n?`<b class="num">${fmt(n)}</b>개 선택`:'선택한 화면 없음';
+   let k=0;if(owners.size)selSet.forEach(id=>{if(owners.has(id))k++;});
+   totalEl.innerHTML=n?`<b class="num">${fmt(n)}</b>개 선택${k?` · 다른 편성 송출 중 <b class="num">${fmt(k)}</b>개`:''}`:'선택한 화면 없음';
    clearBtn.disabled=!n; /* [적용]은 0개여도 활성 — 대상 없이 저장 허용 */
   }
   /* 좌·우 목록과 개수를 한 번에 맞춘다 */
   const sync=()=>{drawBody();renderSel();};
   foot.querySelector('[data-close]').onclick=()=>ov.remove();
   doneBtn.onclick=()=>{
-   const apply=()=>{state.scopes.splice(0,state.scopes.length,...selToScopes());state.onChange&&state.onChange();ov.remove();};
+   const next=selToScopes();
+   const apply=()=>{state.scopes.splice(0,state.scopes.length,...next);state.onChange&&state.onChange();ov.remove();};
    if(!selSet.size&&state.live)return confirmSaveNoTarget(apply);
+   if(state.beforeApply)return state.beforeApply(next,apply); /* [취소]하면 이 Modal과 선택이 그대로 남는다 */
    apply();
   };
   clearBtn.onclick=()=>{if(!selSet.size)return;const prev=[...selSet];selSet.clear();sync();
