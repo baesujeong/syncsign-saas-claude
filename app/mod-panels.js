@@ -1713,7 +1713,7 @@ function repeatLabel(days){const d=[...(days||[])].sort((a,b)=>a-b);if(!d.length
 /* ═══════════ 송출 중 화면의 편성 대상 변경 (2026-12-22) ═══════════
    정책: 한 화면은 송출 중인 편성표 하나에서만 송출한다(같은 화면을 두 편성표가 함께 송출하지 않음).
    · 다른 편성표에서 송출 중인 화면도 송출 대상으로 고를 수 있다. 선택 Modal은 막지 않고 하단 개수 옆에 「다른 편성 송출 중 N개」만 표시한다.
-   · 이 편성표가 실제로 송출에 반영되는 시점에 확인 얼럿(moveCheck)을 띄우고, [변경하기]를 누른 경우에만
+   · 이 편성표가 실제로 송출에 반영되는 시점에 확인 얼럿(moveCheck)을 띄우고, 확인 버튼([송출하기]·[변경])을 누른 경우에만
      기존 편성표의 송출 대상에서 그 화면만 빼고 이 편성표로 옮긴다. 기존 편성표의 일정·콘텐츠·기간·반복은 바꾸지 않는다.
      확인 시점: 편집기 [송출하기] · 송출 중 편성표 [저장] · 목록 ⋯ [송출하기] · 목록 Drawer [송출 화면 변경](송출 중 편성표).
      미송출로 저장할 때는 옮기지 않는다(옮기면 그 화면이 아무 편성도 송출하지 않게 됨). 나중에 송출할 때 같은 확인을 거친다.
@@ -1767,38 +1767,37 @@ function progMovePlan(prog){
 }
 const movePlanKey=pl=>JSON.stringify([[...pl.moved].sort(),pl.changes.map(c=>[c.prog.id,c.sig]).sort()]);
 const movedTail=plan=>plan&&plan.moved.length?` 다른 편성일정에서 ${fmt(plan.moved.length)}개 화면을 옮겨 왔어요.`:'';
-/* 송출 반영 전 확인 — 옮길 화면이 없으면 바로 commit(plan). 있으면 확인 얼럿 → [변경하기]에서만 runMove. [취소]는 아무것도 바꾸지 않는다
+/* 송출 반영 전 확인 — 옮길 화면이 없으면 바로 commit(plan). 있으면 확인 얼럿 → 확인 버튼에서만 runMove. [취소]는 아무것도 바꾸지 않는다
    (편집 중인 편성표·선택 Modal의 입력과 선택도 그대로).
-   prog: 반영될 송출 대상이 담긴 편성표 · isNew: 문구용('새 편성일정'/'이 편성일정') · commit(plan): 이 편성표 반영(저장·송출)
+   prog: 반영될 송출 대상이 담긴 편성표 · send: 얼럿 문구용 — true=[송출하기] 클릭(편집기·목록 ⋯), false=송출 중 편성표의 화면 변경(Drawer [송출 화면 변경]·편집기 [저장]) · commit(plan): 이 편성표 반영(저장·송출)
    recheck: 확인하는 동안 기존 편성표가 바뀌어 다시 계산한 경우 안내 문구를 붙인다 */
-function moveCheck(prog,isNew,commit,recheck){
+function moveCheck(prog,send,commit,recheck){
  const plan=progMovePlan(prog);
  if(!plan.moved.length)return commit(plan);
- /* 문구(2026-12-22 확정) — 화면 1개 선택 / 여러 개 모두 송출 중 / 여러 개 중 일부만 송출 중, 두 문장을 줄바꿈.
-    화면 이름은 쓰지 않고 개수만 쓴다. 기존 편성표를 수정하는 경우(목록 ⋯ 송출하기 · Drawer · 송출 중 편성표 저장)는 '새 일정' 대신 '이 일정'.
-    일부만 송출 중인 경우는 새 편성표에서도 항상 '이 일정' */
- const m=plan.moved.length,n=plan.total,dest=`${isNew?'새':'이'} 일정이 송출돼요.`,mb=`<b class="mv-em">${fmt(m)}개 화면</b>`;
- const desc=n===1?`선택한 화면이 현재 다른 편성일정에 송출 중이에요.<br>변경하면 기존 편성일정에서 즉시 제외되고, ${dest}`
-  :m===n?`선택한 ${mb}이 다른 편성일정에서 송출 중이에요.<br>변경하면 기존 편성일정에서 즉시 제외되고, ${dest}`
-  :`선택된 ${fmt(n)}개 화면 중 ${mb}이 다른 편성일정에서 송출 중이에요.<br>변경하면 ${fmt(m)}개 화면은 기존 편성일정에서 즉시 제외되고, 이 일정이 송출돼요.`;
- confirmDialog({title:'송출 화면을 변경할까요?',
+ /* 문구(2026-12-23 확정) — 제목은 호출 경로(send)별, 본문은 화면 1개 / 여러 개 모두 송출 중 / 여러 개 중 일부만 송출 중 3가지로 두 경로가 같다.
+    n = 선택한 전체 화면 수, m = 그중 다른 편성표에서 송출 중인 화면 수. 화면 이름은 쓰지 않고 개수만 쓴다.
+    버튼: [송출하기] 경로는 항상 '송출하기', 화면 변경 경로는 모두 송출 중일 때만 'N개 화면 변경'이고 나머지는 '변경' */
+ const m=plan.moved.length,n=plan.total,one=n===1,part=m<n;
+ const target=one?'화면':`<b class="mv-em">${part?`${fmt(n)}개 화면 중 `:''}${fmt(m)}개 화면</b>`;
+ const desc=`선택한 ${target}에 다른 일정이 송출 중이에요.<br>변경하면 기존 일정에서 즉시 제외되고, 새 일정이 송출돼요.`;
+ confirmDialog({title:send?'기존 일정을 변경하고 송출할까요?':'송출 화면을 변경할까요?',
   desc:(recheck?'<span class="mv-notice">확인하는 동안 다른 편성일정이 변경돼 대상 화면을 다시 계산했어요.</span>':'')+desc,
-  confirmText:n===1?'변경':`${fmt(m)}개 화면 변경`,danger:true,cls:'mv-modal',width:'440px',onConfirm:()=>runMove(plan,isNew,commit)});
+  confirmText:send?'송출하기':one||part?'변경':`${fmt(n)}개 화면 변경`,danger:true,cls:'mv-modal',width:'440px',onConfirm:()=>runMove(plan,send,commit)});
 }
 /* [MOCK DEMO] 서버 없이 예외 흐름을 보기 위한 1회용 스위치 — 딥링크 #demo-sched-fail · #demo-sched-locked · #demo-sched-conflict
    (prototype.html __runDemo가 window.__schedDemo를 설정). TODO(API): 연동 시 제거하고 서버 응답(실패·거절·충돌)으로 같은 분기를 탄다 */
 const takeSchedDemo=k=>{if(window.__schedDemo!==k)return false;window.__schedDemo='';return true;};
 /* [MOCK DEMO] 확인 후 반영 직전에 다른 사용자가 기존 편성표에서 화면 1개를 먼저 뺀 상황 */
 function demoOtherUserEdit(plan){const c=plan.changes[0];if(!c)return;c.prog.scopes=scopesWithout(c.prog.scopes,new Set([[...c.ids][0]]));if(!progUnique(c.prog).length)c.prog.broadcast=false;}
-/* [변경하기] 후 반영 — 반영 직전에 계획을 다시 계산해 확인 시점과 다르면(기존 편성표 삭제·수정, 다른 사용자의 변경)
+/* 얼럿 확인 후 반영 — 반영 직전에 계획을 다시 계산해 확인 시점과 다르면(기존 편성표 삭제·수정, 다른 사용자의 변경)
    아무것도 바꾸지 않고 새 계획으로 다시 확인받는다. 실패·거절이면 아무것도 바꾸지 않는다.
    반영은 기존 편성표 제외와 이 편성표 commit을 한 번에 하고, 도중에 오류가 나면 기존 편성표를 원래대로 되돌린다.
    TODO(API): 서버는 「이 편성표 저장·송출 + 기존 편성표 송출 대상 제외」를 한 요청·한 트랜잭션으로 처리해야 한다.
    확인 시점의 기존 편성표 버전(progSig 자리)을 함께 보내 그 사이 바뀌었으면 충돌로 거절하고, 실패·거절 시 기존 편성표는 바뀌지 않아야 한다.
    기존 편성표에서 먼저 빼고 나중에 등록하는 두 번의 요청으로 나누지 않는다. 같은 화면을 동시에 옮기는 요청도 이 버전 확인으로 막는다. */
-function runMove(plan,isNew,commit){
+function runMove(plan,send,commit){
  if(takeSchedDemo('conflict'))demoOtherUserEdit(plan);
- if(movePlanKey(progMovePlan(plan.prog))!==movePlanKey(plan))return moveCheck(plan.prog,isNew,commit,true);
+ if(movePlanKey(progMovePlan(plan.prog))!==movePlanKey(plan))return moveCheck(plan.prog,send,commit,true);
  const failMsg='변경 내용을 저장하지 못했어요. 기존 편성일정은 바뀌지 않았어요. 잠시 후 다시 시도해주세요.';
  if(takeSchedDemo('fail'))return toast(failMsg,{err:true});
  if(takeSchedDemo('locked'))return toast(`${progNames([plan.changes[0].prog])}에서 화면을 제외할 수 없어 변경하지 않았어요. 해당 편성일정 상태를 확인한 뒤 다시 시도해주세요.`,{err:true});
@@ -2012,7 +2011,7 @@ function progRowMenu(anchor,p){
      if(!p.blocks||!p.blocks.length){toast('송출하려면 일정을 한 개 이상 등록해주세요.',{err:true});return}
      if(!progUnique(p).length){toast('송출할 화면(대상)을 먼저 지정해주세요.',{err:true});return}
      const pr=progPeriod(p);if(pr&&pr.ed&&pr.ed<PROG_NOW){toast('편성 종료일이 지났어요. 편집에서 편성 기간을 먼저 수정해주세요.',{err:true});return}
-     confirmStartNow(pr&&pr.sd,()=>wxLocPreflight(p,()=>moveCheck(p,false,plan=>{progStartToday(p);p.broadcast=true;drawProgFilters();drawProgList();toast(`'${p.name||'편성표'}' 송출을 시작했어요.`+movedTail(plan));})));}}];
+     confirmStartNow(pr&&pr.sd,()=>wxLocPreflight(p,()=>moveCheck(p,true,plan=>{progStartToday(p);p.broadcast=true;drawProgFilters();drawProgList();toast(`'${p.name||'편성표'}' 송출을 시작했어요.`+movedTail(plan));})));}}];
    if(st.k==='live')return[{label:'송출 중단',icon:IC.liveoff,onClick:()=>{p.broadcast=false;drawProgFilters();drawProgList();toast(`'${p.name||'편성표'}' 송출을 중단했어요.`);}}];
    return[];})(),
   'sep',
@@ -2214,7 +2213,7 @@ function saveProgram(broadcast){
   return;
  }
  /* 송출: 시작일 확인 → 날씨 위치 확인 → 다른 편성표 화면 옮기기 확인(moveCheck) → 반영. 중간에 취소하면 편집 내용은 그대로 */
- if(broadcast)return confirmStartNow(progPeriod(curProg)?.sd,()=>wxLocPreflight(curProg,()=>moveCheck(curProg,curProg._isNew,plan=>{progStartToday(curProg);commitProgram(true,plan);})));
+ if(broadcast)return confirmStartNow(progPeriod(curProg)?.sd,()=>wxLocPreflight(curProg,()=>moveCheck(curProg,true,plan=>{progStartToday(curProg);commitProgram(true,plan);})));
  /* 저장은 송출 대상 없이도 가능. 단, 송출 중인 편성표의 대상을 모두 해제했다면 송출 중단(미송출 전환)을 먼저 확인 */
  if(!curProg.scopes.length&&curProg._orig&&progStatus(curProg._orig).k==='live')
   return confirmSaveNoTarget(()=>commitProgram(false));
