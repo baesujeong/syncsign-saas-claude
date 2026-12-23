@@ -344,12 +344,6 @@ table.grid tr.checked td{background:var(--blue-50)}
 .role-admin{background:#E7EEFB;color:#44598F}
 .role-editor{background:var(--sunken);color:var(--text-2);border:1px solid var(--border)}
 .role-viewer{background:var(--sunken);color:var(--text-3);border:1px solid var(--border)}
-/* 사용자 초대 모달 — 폼 수직 리듬 12px 통일, 역할 카드 간격은 그룹 내부 8px */
-.iv-form .f-row{margin-bottom:12px}
-.iv-form #iv-roles{display:flex;flex-direction:column;gap:8px}
-.iv-form #iv-roles .call-method{margin-bottom:0;padding:14px}
-/* 하단 안내 문구: 콘텐츠와 동일한 좌우 여백(24px) 기준으로 정렬 + 어절 단위 줄바꿈 */
-.modal-foot .iv-hint{flex:1;min-width:0;padding-right:8px;font-size:13px;line-height:1.55;color:var(--text-3);word-break:keep-all}
 /* ── 권한 미리보기 읽기 전용 잠금 ──
    편집 권한이 없는 페이지에서 body.perm-ro가 걸린다.
    조회 전용 역할에는 비활성(Disabled) 편집 UI를 보여주지 않고 아예 숨긴다(Hidden).
@@ -3225,3 +3219,38 @@ button.scope-chev-btn:hover{background:var(--border);color:var(--text-2)}
 .vol-mute:disabled{cursor:not-allowed;opacity:.5}
 .vol.is-muted .vol-mute{color:var(--red);background:var(--red-bg)}
 .vol.is-muted .slider-val{color:var(--text-3)}
+/* ─── 사용자 초대·수정 Drawer (openInviteDrawer · openUserEdit) — 역할·권한 영역은 시안 치수·색 기준.
+   입력칸은 공용 필드(.f-row · .input · .select)를 그대로 쓴다 ─── */
+.user-drawer{--ud-line:#E5E7EB;--ud-text:#353D4A;--ud-sub:#6D7683;--ud-blue:#1367F4;--ud-btn:#405DE8}
+.user-drawer .drawer-head{padding:20px 24px 12px}
+.user-drawer .drawer-head h2{font-size:20px;font-weight:700;line-height:28px}
+.user-drawer .drawer-head .sub{margin-top:10px;font-size:13px;line-height:20px;color:var(--ud-sub)}
+.user-drawer .drawer-head>[data-close]{top:18px;right:23px;color:var(--ud-sub)}
+.user-drawer .drawer-body{padding:21px 24px 40px}
+.ud-h{margin:24px 0 12px;font-size:16px;font-weight:600;line-height:24px;letter-spacing:-.02em;color:#000}
+.ud-h-perm{margin:28px 0 16px;color:var(--ud-text)}
+.ud-roles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ud-role{display:block;padding:17px;border:1px solid var(--ud-line);border-radius:var(--r-lg);background:var(--surface);cursor:pointer}
+.ud-role:not(:has(:disabled)):hover{border-color:var(--border-2)}
+.ud-role:has(:checked){border-color:#A1C2FB;box-shadow:inset 0 0 0 1px #A1C2FB}
+.ud-role-top{display:flex;align-items:center;justify-content:space-between}
+.ud-pill{display:inline-flex;align-items:center;height:28px;padding:0 10px;border-radius:99px;font-size:13px;font-weight:600;color:var(--ud-text);background:var(--ud-line)}
+.ud-pill.admin{background:#E2EAFB}
+.ud-role-desc{display:block;margin-top:8px;font-size:13px;line-height:20px;letter-spacing:-.02em;color:var(--ud-sub)}
+.ud-radio{appearance:none;flex:none;width:20px;height:20px;margin:0;border:1px solid var(--ud-line);border-radius:50%;background:var(--surface);cursor:pointer}
+.ud-radio:checked{border-color:var(--ud-blue);background:var(--ud-blue);box-shadow:inset 0 0 0 3px var(--surface)}
+.ud-radio:focus-visible{outline:2px solid var(--blue-200);outline-offset:2px}
+.ud-perm{width:100%;border-collapse:separate;border-spacing:0;font-size:14px;color:var(--ud-text)}
+.ud-perm th,.ud-perm td{height:40px;padding:0;border-bottom:1px solid #F5F5F5;text-align:center}
+.ud-perm th{background:#F5F6FA;font-weight:500;color:var(--ud-sub)}
+.ud-perm th:not(:first-child),.ud-perm td:not(:first-child){width:66px}
+.ud-perm th:last-child,.ud-perm td:last-child{width:73px;padding-right:7px}
+.ud-perm th:first-child,.ud-perm td:first-child{padding-left:16px;text-align:left}
+.ud-perm td:first-child{font-weight:600;letter-spacing:-.02em}
+.ud-perm label{display:flex;align-items:center;justify-content:center;height:39px;cursor:pointer}
+.ud-perm label:hover .ud-radio:not(:checked,:disabled){border-color:var(--text-3)}
+.user-drawer .drawer-foot{padding:16px 24px;border-top-color:var(--ud-line)}
+.user-drawer .drawer-foot .btn{flex:1;height:48px;font-size:14px;font-weight:600;background:var(--ud-btn);border-color:var(--ud-btn)}
+.user-drawer .drawer-foot .btn:hover{background:var(--blue-hover);border-color:var(--blue-hover)}
+.user-drawer :disabled.ud-radio,.ud-role:has(:disabled),.ud-perm label:has(:disabled){cursor:default}
+.ud-radio:disabled:not(:checked){background:var(--sunken)}

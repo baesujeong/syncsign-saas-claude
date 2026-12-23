@@ -401,6 +401,7 @@ const readLocFields=(root,pfx,addr)=>{const c=root.querySelector(`#${pfx}-countr
 /* 프로필 아바타 팔레트 — 저채도 4색(슬레이트·블루·세이지·토프)만 순환 사용 (2026-07 컬러 정리) */
 const AV=['#5C6B85','#4C6FAF','#5F7E72','#8C7A62','#5C6B85','#4C6FAF','#5F7E72','#8C7A62'];
 let uSeq=10;
+/* perms: 페이지별 권한을 직접 바꾼 사용자만 갖는 전체 권한 맵 {페이지:0|1|2}. 없으면 역할 기본 권한(ROLE_PERMS) */
 let USERS=[
  {id:'u1',name:'김민규',email:'mk.kim@greedish.com',role:'owner',scope:'전체 매장',status:'active',last:'방금 전',c:AV[0]},
  {id:'u2',name:'박서연',email:'sy.park@greedish.com',role:'admin',scope:'전체 매장',status:'active',last:'10분 전',c:AV[1]},
@@ -412,7 +413,7 @@ let USERS=[
  {id:'u8',name:'윤가영',email:'gy.yoon@greedish.com',role:'admin',scope:'홍대입구점',status:'invited',last:'—',c:AV[7]},
 ];
 const ROLE_META={owner:['최고관리자','role-owner'],admin:['관리자','role-admin'],viewer:['뷰어','role-viewer']};
-const PERM_PAGES=[['library','콘텐츠 관리'],['playlists','재생목록'],['templates','템플릿'],['products','상품 관리'],['panels','화면 관리'],['walls','비디오월'],['schedule','편성일정'],['stores','매장 관리'],['users','사용자 관리']];
+const PERM_PAGES=[['library','콘텐츠 관리'],['playlists','재생목록 관리'],['templates','템플릿'],['products','상품 관리'],['panels','화면 관리'],['walls','비디오월'],['schedule','편성일정'],['stores','매장 관리'],['users','사용자 관리']];
 let ROLE_PERMS={
  admin:{library:2,playlists:2,templates:2,products:2,panels:2,walls:2,schedule:2,stores:2,users:2},
  viewer:{library:1,playlists:1,templates:1,products:1,panels:1,walls:1,schedule:1,stores:0,users:0},
@@ -522,12 +523,15 @@ let session={name:'김민규',brand:'그리디쉬프라이',first:false,country:
 let previewRole=null; /* null | 'admin' | 'viewer' */
 /* 초대를 수락해 가입한 팀원 세션. null이면 최고관리자 본인 세션.
    설정되면 previewRole과 함께 걸려 권한 밖 메뉴·편집을 실제로 차단한다(미리보기가 아닌 실제 권한). */
-let memberSession=null; /* null | {role,scope} */
+let memberSession=null; /* null | {role,scope,perms} */
 let obDone={store:false,panel:false,upload:false,playlist:false,cast:false};
 let obDismissed=false;
 const EXT_LINKS={products:'https://claude.ai/code/artifact/42bb6422-bd40-435d-b2d8-982415dcd2d1',panels:'https://claude.ai/code/artifact/572494b2-90cf-4a7d-a62f-10022edd64f8'};
-const canSee=page=>{if(!previewRole)return true;return(ROLE_PERMS[previewRole][page]??2)>0};
-const canEdit=page=>{if(!previewRole)return true;return(ROLE_PERMS[previewRole][page]??2)>=2};
+/* 세션에 적용할 페이지 권한 — 사용자에게 따로 설정한 권한이 있으면 그 값, 없으면 역할 기본 권한.
+   TODO(API): 로그인 응답의 권한 맵으로 대체하고, 같은 권한을 서버에서도 검사한다 */
+const sessionPerms=()=>memberSession?.perms||ROLE_PERMS[previewRole];
+const canSee=page=>{if(!previewRole)return true;return(sessionPerms()[page]??2)>0};
+const canEdit=page=>{if(!previewRole)return true;return(sessionPerms()[page]??2)>=2};
 /* 세션의 실효 역할. previewRole은 초대 팀원 세션(memberSession)과 최고관리자의 권한 미리보기에 모두 걸린다.
    '내 정보'처럼 한 페이지 안에서 계정 영역(전 역할 허용)과 구독·결제 영역(최고관리자 전용)을
    나눠야 하는 경우 페이지 단위 ROLE_PERMS로는 표현할 수 없어 이 헬퍼로 구분한다. */
@@ -559,7 +563,7 @@ const RO_ALLOW='[data-close],#perm-exit,.ro-ok';
  if(!el||e.target.closest(RO_ALLOW))return;
  if(ev==='keydown'&&e.key!=='Enter'&&e.key!==' ')return;
  e.preventDefault();e.stopImmediatePropagation();
- toast(`${previewRole?ROLE_META[previewRole][0]:'이'} 권한에서는 편집할 수 없어요.`,{err:true});
+ toast(`${previewRole&&!memberSession?.perms?ROLE_META[previewRole][0]:'이'} 권한에서는 편집할 수 없어요.`,{err:true});
 },true));
 
 /* ═══════════ 인증 ═══════════ */
@@ -642,7 +646,7 @@ function renderResetEmail(email){
 }
 /* 관리자가 사용자를 초대했을 때 도착하는 초대 이메일 (미리보기)
    — renderResetEmail과 동일한 레이아웃·타이포·컬러 값을 사용해 메일 톤을 통일 */
-function renderInviteEmail({email,role='viewer',scope='전체 매장',expired=false,back}={}){
+function renderInviteEmail({email,role='viewer',scope='전체 매장',expired=false}={}){
  const em=email||'you@company.com';
  const brand=(typeof PROFILE!=='undefined'&&PROFILE&&PROFILE.brand)?PROFILE.brand:'우리 팀';
  const inviter=(typeof PROFILE!=='undefined'&&PROFILE&&PROFILE.name)?PROFILE.name:'관리자';
@@ -677,8 +681,8 @@ function renderInviteEmail({email,role='viewer',scope='전체 매장',expired=fa
     <p style="margin:0;font-size:14px;line-height:1.7;color:#6D7683;word-break:keep-all">초대를 받을 이유가 없다면 이 메일을 무시해 주세요.<br>계정은 만들어지지 않아요.</p>
    </div>
   </div>`;
- $('#ie-back').onclick=()=>{s.hidden=true;if(back)back();else{$('#screen-auth').hidden=false;renderLogin(false)}};
- $('#ie-toggle').onclick=()=>renderInviteEmail({email:em,role,scope,expired:!expired,back});
+ $('#ie-back').onclick=()=>{s.hidden=true;$('#screen-auth').hidden=false;renderLogin(false)};
+ $('#ie-toggle').onclick=()=>renderInviteEmail({email:em,role,scope,expired:!expired});
  /* 초대 수락 → 초대 컨텍스트(이메일·역할·담당 매장)를 그대로 회원가입으로 넘긴다 */
  $('#ie-accept').onclick=()=>{const inv={email:em,role,scope};if(expired){renderInviteExpired(inv);return}s.hidden=true;$('#screen-auth').hidden=false;renderSignup(inv)};
 }
@@ -805,10 +809,10 @@ function completeSignup({name,email,invite,via}){
  if(email)PROFILE.email=email;
  PROFILE.google=via==='google';
  if(invite){
-  memberSession={role:invite.role||'viewer',scope:invite.scope||'전체 매장'};
-  previewRole=memberSession.role;
   /* 초대 대기 상태였던 사용자 레코드에 실제 이름을 채우고 활성화한다 */
   const u=USERS.find(x=>x.email.toLowerCase()===String(email||'').toLowerCase());
+  memberSession={role:invite.role||'viewer',scope:invite.scope||'전체 매장',perms:u?.perms||null};
+  previewRole=memberSession.role;
   if(u){u.name=name;u.role=memberSession.role;u.scope=memberSession.scope;u.status='active';u.last='방금 전';}
   else USERS.push({id:'u'+(uSeq++),name,email,role:memberSession.role,scope:memberSession.scope,status:'active',last:'방금 전',c:AV[uSeq%8]});
   session.brand=PROFILE.brand;
@@ -1042,7 +1046,7 @@ function renderUsersPage(root){
  root.querySelector('#u-status').value=uFlt.status;
  root.querySelector('#u-status').onchange=e=>{uFlt.status=e.target.value;drawUsers()};
  root.querySelector('#btn-roles').onclick=openRolesDrawer;
- root.querySelector('#btn-invite')?.addEventListener('click',openInviteModal);
+ root.querySelector('#btn-invite')?.addEventListener('click',openInviteDrawer);
  root.querySelector('#u-all')?.addEventListener('click',()=>{const arr=usersFiltered();const all=arr.every(u=>uChecked.has(u.id));arr.forEach(u=>all?uChecked.delete(u.id):uChecked.add(u.id));drawUsers()});
  /* 최초 진입만 Row 스켈레톤(검색·필터 재그리기는 즉시) */
  window.LoadUX.load($('#u-tbody'),window.LoadUX.skelRows(6,[0,58,42,48,40,52,0]),drawUsers);
@@ -1050,6 +1054,23 @@ function renderUsersPage(root){
 const usersFiltered=()=>USERS.filter(u=>
  (uFlt.role==='all'||u.role===uFlt.role)&&(uFlt.status==='all'||u.status===uFlt.status)&&
  (!uFlt.q||u.name.includes(uFlt.q)||u.email.includes(uFlt.q)));
+/* 로그인한 본인 행인지 — '나' 배지, 본인 역할·권한 잠금 */
+const isMe=u=>memberSession?u.email.toLowerCase()===PROFILE.email.toLowerCase():u.id==='u1';
+/* 활성·비활성 전환(목록 상태 토글). 최고관리자와 본인은 비활성화할 수 없다. 바꿨으면 true. TODO(API): 상태 변경 PUT */
+function setUserActive(u,on){
+ if(!on&&(u.role==='owner'||isMe(u))){toast(u.role==='owner'?'최고관리자는 비활성화할 수 없어요.':'내 계정은 직접 비활성화할 수 없어요.',{err:true});return false}
+ u.status=on?'active':'inactive';
+ toast(on?`${u.name}님을 활성화했어요.`:`${u.name}님을 비활성화했어요. 이제 로그인할 수 없어요.`);
+ return true;
+}
+/* 목록에서 일괄 역할 변경 — 새 역할의 기본 권한이 적용되므로 따로 설정한 권한이 있으면 먼저 확인한다.
+   최고관리자·본인은 건너뛴다. TODO(API): 역할 변경 PUT */
+function changeRole(users,r,done){
+ const tg=users.filter(u=>u&&u.role!=='owner'&&!isMe(u)&&u.role!==r),own=tg.filter(u=>u.perms),nm=ROLE_META[r][0];
+ const go=()=>{tg.forEach(u=>{u.role=r;u.perms=null});done()};
+ if(!own.length)return go();
+ confirmDialog({title:`역할을 ${nm}로 바꿀까요?`,desc:`${own.length===1?`${own[0].name}님`:`${own.length}명`}에게 따로 설정한 페이지 권한이 사라지고 ${nm} 기본 권한이 적용돼요.`,confirmText:'바꾸기',onConfirm:go});
+}
 function drawUsers(){
  const chips=$('#u-role-chips');if(!chips)return;
  const ro=!canEdit('users'); /* 뷰어: 선택 체크박스·행 더보기(⋯) 메뉴 비노출 — 목록 조회만 */
@@ -1058,10 +1079,13 @@ function drawUsers(){
  chips.querySelectorAll('[data-ur]').forEach(b=>b.onclick=()=>{uFlt.role=b.dataset.ur;drawUsers()});
  const arr=usersFiltered();
  $('#u-tbody').innerHTML=arr.map(u=>{
-  const st=u.status==='active'?'<span class="badge badge-green">활성</span>':u.status==='invited'?'<span class="badge badge-amber">초대 대기</span>':'<span class="badge badge-gray">비활성</span>';
+  const on=u.status==='active';
+  const st=u.status==='invited'?'<span class="badge badge-amber">초대 대기</span>'
+   :ro?`<span class="badge ${on?'badge-green':'badge-gray'}">${on?'활성':'비활성'}</span>` /* 보기 권한은 토글이 숨겨지므로 배지로 상태만 보여준다 */
+   :`<div class="status-cell"><button type="button" class="switch ${on?'on':''}" role="switch" aria-checked="${on}" aria-label="${u.name} 활성화" data-ust="${u.id}"></button></div>`;
   return `<tr class="${uChecked.has(u.id)?'checked':''}">
    ${ro?'<td></td>':`<td><span class="checkbox ${uChecked.has(u.id)?'on':''}" data-uc="${u.id}">${IC.check}</span></td>`}
-   <td><div class="u-cell"><span class="avatar" style="background:${u.c}">${u.name[0]}</span><div><div class="nm">${u.name}${u.id==='u1'?' <span class="badge badge-gray" style="height:17px;font-size:13px">나</span>':''}</div><div class="em">${u.email}</div></div></div></td>
+   <td><div class="u-cell"><span class="avatar" style="background:${u.c}">${u.name[0]}</span><div><div class="nm">${u.name}${isMe(u)?' <span class="badge badge-gray" style="height:17px;font-size:13px">나</span>':''}</div><div class="em">${u.email}</div></div></div></td>
    <td><span class="role-pill ${ROLE_META[u.role][1]}">${ROLE_META[u.role][0]}</span></td>
    <td style="font-size:14px">${u.scope}</td><td>${st}</td>
    <td style="font-size:14px;color:var(--text-3)">${u.last}</td>
@@ -1070,17 +1094,17 @@ function drawUsers(){
  {const _q=document.getElementById('u-q');if(_q&&_q.__suxCount)_q.__suxCount(arr.length);
   const _r=document.querySelector('#u-tbody [data-se-reset]');if(_r)_r.onclick=()=>{uFlt.q='';if(_q)_q.value='';drawUsers();_q&&_q.focus();};}
  $$('#u-tbody [data-uc]').forEach(c=>c.onclick=()=>{const id=c.dataset.uc;uChecked.has(id)?uChecked.delete(id):uChecked.add(id);drawUsers()});
+ $$('#u-tbody [data-ust]').forEach(b=>b.onclick=()=>{
+  const u=userOf(b.dataset.ust),on=u.status!=='active';
+  if(!setUserActive(u,on))return;
+  b.classList.toggle('on',on);b.setAttribute('aria-checked',on);
+  if(uFlt.status!=='all')setTimeout(drawUsers,200); /* 상태 필터 중이면 토글이 움직인 뒤 목록에서 빠진다 */
+ });
  $$('#u-tbody [data-um]').forEach(b=>b.onclick=()=>{
   const u=userOf(b.dataset.um);
-  const items=[
-   {label:'정보 수정',icon:IC.edit,onClick:()=>openUserEdit(u)},
-   {title:'역할 변경'},
-   ...['admin','viewer'].map(r=>({label:ROLE_META[r][0],checked:u.role===r,onClick:()=>{if(u.role==='owner'){toast('최고관리자는 변경할 수 없어요.',{err:true});return}u.role=r;drawUsers();toast(`${u.name}님의 역할을 '${ROLE_META[r][0]}'(으)로 변경했어요.`)}})),
-   'sep'];
-  if(u.status==='invited')items.push({label:'초대 메일 재발송',icon:IC.copy,onClick:()=>toast(`${u.email}로 초대 메일을 다시 보냈어요.`)});
-  if(u.status==='invited')items.push({label:'초대 메일 미리보기',icon:IC.ext,onClick:()=>renderInviteEmail({email:u.email,role:u.role,scope:u.scope,back:()=>{$('#app').hidden=false;}})});
-  if(u.status==='active'&&u.role!=='owner')items.push({label:'비활성화',icon:IC.x,onClick:()=>{u.status='inactive';drawUsers();toast(`${u.name}님을 비활성화했어요. 이제 로그인할 수 없어요.`)}});
-  if(u.status==='inactive')items.push({label:'다시 활성화',icon:IC.checkBig,onClick:()=>{u.status='active';drawUsers();toast(`${u.name}님을 활성화했어요.`)}});
+  const items=[{label:'수정',icon:IC.edit,onClick:()=>openUserEdit(u)}];
+  /* TODO(API): 초대 메일 재발송 POST */
+  if(u.status==='invited')items.push({label:'초대 메일 재발송',icon:IC.copy,onClick:()=>toast(`${u.email}으로 초대 메일을 다시 보냈어요.`)});
   if(u.role!=='owner')items.push({label:'삭제',icon:IC.trash,danger:true,onClick:()=>confirmDialog({title:`'${u.name}' 사용자를 삭제할까요?`,desc:'삭제한 사용자는 복구할 수 없어요. 사용자 정보와 권한이 모두 삭제되며, 다시 사용하려면 새로 초대해야 해요.',confirmText:'삭제',danger:true,onConfirm:()=>{USERS=USERS.filter(x=>x!==u);drawUsers();toast('사용자를 삭제했어요.')}})});
   popMenu(b,items);
  });
@@ -1091,61 +1115,102 @@ function drawUsers(){
    <button class="btn" id="ub-role">역할 변경</button><button class="btn" id="ub-off">비활성화</button><button class="btn danger-t" id="ub-del">삭제</button>
    <button class="close icon-btn" id="ub-x" aria-label="선택 해제">${IC.x}</button>`;
   bulk.querySelector('#ub-x').onclick=()=>{uChecked.clear();drawUsers()};
-  bulk.querySelector('#ub-role').onclick=e=>popMenu(e.currentTarget,['admin','viewer'].map(r=>({label:ROLE_META[r][0],onClick:()=>{uChecked.forEach(id=>{const u=userOf(id);if(u&&u.role!=='owner')u.role=r});uChecked.clear();drawUsers();toast('역할을 변경했어요.')}})));
-  bulk.querySelector('#ub-off').onclick=()=>{uChecked.forEach(id=>{const u=userOf(id);if(u&&u.role!=='owner')u.status='inactive'});uChecked.clear();drawUsers();toast('선택한 사용자를 비활성화했어요.')};
+  bulk.querySelector('#ub-role').onclick=e=>popMenu(e.currentTarget,['admin','viewer'].map(r=>({label:ROLE_META[r][0],onClick:()=>changeRole([...uChecked].map(userOf),r,()=>{uChecked.clear();drawUsers();toast('역할을 변경했어요.')})})));
+  bulk.querySelector('#ub-off').onclick=()=>{uChecked.forEach(id=>{const u=userOf(id);if(u&&u.role!=='owner'&&!isMe(u))u.status='inactive'});uChecked.clear();drawUsers();toast('선택한 사용자를 비활성화했어요.')};
   bulk.querySelector('#ub-del').onclick=()=>confirmDialog({title:`사용자 ${uChecked.size}명을 삭제할까요?`,desc:'삭제한 사용자는 복구할 수 없어요. 사용자 정보와 권한이 모두 삭제되며, 다시 사용하려면 새로 초대해야 해요.',confirmText:'삭제',danger:true,onConfirm:()=>{USERS=USERS.filter(u=>!uChecked.has(u.id)||u.role==='owner');uChecked.clear();drawUsers();toast('삭제했어요.')}});
  }
 }
-function openInviteModal(){
- openModal(`
-  <div class="modal-head"><div><h2>사용자 초대</h2><div class="sub">초대 메일의 링크로 가입하면 바로 팀에 합류돼요.</div></div><button class="icon-btn" data-close>${IC.x}</button></div>
-  <div class="modal-body iv-form">
+/* ═══ 역할 · 권한 설정 — 사용자 초대·수정 Drawer 공용 ═══
+   역할을 고르면 그 역할의 기본 권한(ROLE_PERMS)이 권한 표에 채워지고, 페이지마다 바꿀 수 있다.
+   직접 바꾼 권한이 있을 때 역할을 바꾸면 확인 후 덮어쓴다. lock이면 값만 보여준다. */
+const UD_PAGES=['panels','walls','schedule','stores','library','playlists','templates','products','users']; /* 표에 나오는 순서(시안 기준). 이름은 PERM_PAGES */
+const UD_ROLE_DESC={admin:'콘텐츠, 화면, 매장, 사용자를<br>모두 편집할 수 있어요.',viewer:'모든 화면은 보기만 가능하고<br>수정은 불가능해요.'};
+const UD_NAME=Object.fromEntries(PERM_PAGES);
+const rolePermHtml=(lock=false)=>`
+   <h3 class="ud-h">역할</h3>
+   <div class="ud-roles" role="radiogroup" aria-label="역할">${['admin','viewer'].map(r=>`
+    <label class="ud-role"><span class="ud-role-top"><span class="ud-pill ${r}">${ROLE_META[r][0]}</span><input type="radio" class="ud-radio" name="ud-role" value="${r}" ${lock?'disabled':''}></span>
+     <span class="ud-role-desc">${UD_ROLE_DESC[r]}</span></label>`).join('')}</div>
+   <h3 class="ud-h ud-h-perm">권한 설정</h3>
+   <table class="ud-perm"><thead><tr><th>페이지</th>${PERM_LV.map(l=>`<th>${l}</th>`).join('')}</tr></thead>
+    <tbody>${UD_PAGES.map(p=>`<tr><td>${UD_NAME[p]}</td>${PERM_LV.map((l,lv)=>`<td><label><input type="radio" class="ud-radio" name="ud-p-${p}" value="${lv}" aria-label="${UD_NAME[p]} ${l}" ${lock?'disabled':''}></label></td>`).join('')}</tr>`).join('')}</tbody></table>`;
+/* 반환값 get() → {role, perms}. perms는 저장 형태 — 역할 기본 권한과 같으면 null(이후 기본 권한 변경을 따라간다) */
+function mountRolePerm(wrap,init){
+ let role,perms;
+ const pick=(name,v)=>{wrap.querySelector(`[name="${name}"][value="${v}"]`).checked=true};
+ const set=(r,p)=>{role=r;perms={...(p||ROLE_PERMS[r])};pick('ud-role',r);UD_PAGES.forEach(k=>pick('ud-p-'+k,perms[k]))};
+ const changed=()=>UD_PAGES.filter(p=>perms[p]!==ROLE_PERMS[role][p]).length;
+ set(init.role,init.perms);
+ wrap.querySelectorAll('[name="ud-role"]').forEach(x=>x.onchange=()=>{
+  const r=x.value,n=changed(),nm=ROLE_META[r][0];
+  if(!n)return set(r);
+  pick('ud-role',role); /* 확인 전에는 기존 역할 유지 */
+  confirmDialog({title:`역할을 ${nm}로 바꿀까요?`,desc:`직접 바꾼 페이지 권한 ${n}개가 사라지고 ${nm} 기본 권한이 적용돼요.`,confirmText:'바꾸기',onConfirm:()=>set(r)});
+ });
+ wrap.querySelectorAll('.ud-perm input').forEach(x=>x.onchange=()=>{perms[x.name.slice(5)]=+x.value});
+ return{get:()=>({role,perms:changed()?{...perms}:null})};
+}
+/* 담당 매장 선택지 — 매장 목록에 없는 기존 값('부산 전체' 등)도 넣어, 저장할 때 다른 값으로 바뀌지 않게 한다 */
+const scopeOptions=(cur='전체 매장')=>[...new Set(['전체 매장',cur,...STORES.map(s=>s.name)])].map(n=>`<option ${n===cur?'selected':''}>${n}</option>`).join('');
+function openInviteDrawer(){
+ openDrawer(`
+  <div class="drawer-head"><h2>사용자 초대</h2><span class="sub">초대 메일의 링크로 가입하면 바로 팀에 합류돼요.</span><button class="icon-btn" data-close aria-label="닫기">${IC.x}</button></div>
+  <div class="drawer-body">
    <div class="f-row"><label for="iv-email">이메일 <span class="req">*</span></label>
-    <input class="input" id="iv-email" type="email" inputmode="email" autocomplete="off" spellcheck="false" placeholder="name@company.com">
+    <input class="input" id="iv-email" type="email" inputmode="email" autocomplete="off" spellcheck="false" placeholder="ex) email@address.com">
     <div class="ferr" id="iv-err" style="display:none"></div></div>
-   <div class="f-row"><label>역할</label>
-    <div id="iv-roles">${['admin','viewer'].map((r,i)=>`
-     <label class="call-method ${i===1?'on':''}" data-ivr="${r}">
-      <span style="flex:1"><b><span class="role-pill ${ROLE_META[r][1]}" style="height:22px">${ROLE_META[r][0]}</span></b>
-      <p>${r==='admin'?'콘텐츠·화면·매장·사용자를 모두 편집할 수 있어요.':'모든 화면을 볼 수만 있어요. 수정은 할 수 없어요.'}</p></span>
-      <span class="radio ${i===1?'on':''}"></span></label>`).join('')}</div>
-   </div>
-   <div class="f-row"><label for="iv-scope">담당 매장</label><select class="select" id="iv-scope"><option>전체 매장</option>${STORES.map(s=>`<option>${s.name}</option>`).join('')}</select></div>
+   <div class="f-row"><label for="iv-scope">담당 매장</label><select class="select" id="iv-scope">${scopeOptions()}</select></div>
+   ${rolePermHtml()}
   </div>
-  <div class="modal-foot"><span class="iv-hint">세부 권한은 [역할 및 권한]에서 조정할 수 있어요</span>
-   <button class="btn" data-close>취소</button><button class="btn btn-primary" id="iv-send">초대 보내기</button></div>`,
- {width:'520px',onMount:ov=>{
-  let role='viewer';
-  const inp=ov.querySelector('#iv-email'),err=ov.querySelector('#iv-err');
+  <div class="drawer-foot"><button class="btn btn-primary" id="iv-send">초대 보내기</button></div>`,
+ {onMount:wrap=>{
+  wrap.querySelector('.drawer').classList.add('user-drawer');
+  const rp=mountRolePerm(wrap,{role:'admin'});
+  const inp=wrap.querySelector('#iv-email'),err=wrap.querySelector('#iv-err');
   const EMAIL_RE=/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
   const fail=msg=>{inp.classList.add('error');err.textContent=msg;err.style.display='flex';inp.focus()};
   inp.oninput=()=>{inp.classList.remove('error');err.style.display='none'};
-  ov.querySelectorAll('[data-ivr]').forEach(c=>c.onclick=()=>{role=c.dataset.ivr;ov.querySelectorAll('[data-ivr]').forEach(x=>{x.classList.toggle('on',x===c);x.querySelector('.radio').classList.toggle('on',x===c)})});
   const send=()=>{
    const em=inp.value.trim();
    if(!em)return fail('이메일을 입력해주세요.');
    if(!EMAIL_RE.test(em))return fail('올바른 이메일 형식이 아니에요.');
    if(USERS.some(u=>u.email.toLowerCase()===em.toLowerCase()))return fail('이미 등록되었거나 초대한 이메일이에요.');
-   const scope=ov.querySelector('#iv-scope').value;
-   USERS.push({id:'u'+(uSeq++),name:em.split('@')[0],email:em,role,scope,status:'invited',last:'—',c:AV[uSeq%8]});
-   ov.remove();drawUsers();
+   const scope=wrap.querySelector('#iv-scope').value;
+   /* TODO(API): 초대 POST { email, scope, role, perms } — perms가 null이면 역할 기본 권한 */
+   USERS.push({id:'u'+(uSeq++),name:em.split('@')[0],email:em,...rp.get(),scope,status:'invited',last:'—',c:AV[uSeq%8]});
+   wrap.remove();drawUsers();
    toast(`${em}으로 초대 메일을 보냈어요.`,{action:'재발송',onAction:()=>toast('초대 메일을 다시 보냈어요.')});
   };
-  ov.querySelector('#iv-send').onclick=send;
+  wrap.querySelector('#iv-send').onclick=send;
   inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();send()}};
-  setTimeout(()=>inp.focus(),0);
+  setTimeout(()=>inp.focus({preventScroll:true}),0);
  }});
 }
+/* 사용자 정보·권한 수정 Drawer — 초대 Drawer와 같은 구성.
+   최고관리자는 역할·권한이 고정이라 표시하지 않고, 본인의 역할·권한은 잠근다(스스로 권한을 올리거나 접근을 잃는 것 방지). */
 function openUserEdit(u){
- openModal(`
-  <div class="modal-head"><div><h2>사용자 정보 수정</h2></div><button class="icon-btn" data-close>${IC.x}</button></div>
-  <div class="modal-body">
-   <div class="f-row"><label>이름</label><input class="input" id="ue-nm" value="${u.name}"></div>
-   <div class="f-row"><label>이메일</label><input class="input" value="${u.email}" disabled style="background:var(--sunken)"></div>
-   <div class="f-row"><label>담당 매장</label><select class="select" id="ue-scope"><option ${u.scope==='전체 매장'?'selected':''}>전체 매장</option>${STORES.map(s=>`<option ${u.scope===s.name?'selected':''}>${s.name}</option>`).join('')}</select></div>
+ const owner=u.role==='owner',self=!owner&&isMe(u);
+ const sub=owner?'최고관리자는 모든 페이지를 편집할 수 있어요. 역할과 권한은 바꿀 수 없어요.'
+  :self?'내 역할과 권한은 직접 바꿀 수 없어요. 최고관리자에게 요청해 주세요.':'변경한 권한은 이 사용자에게만 적용돼요.';
+ openDrawer(`
+  <div class="drawer-head"><h2>사용자 정보·권한 수정</h2><span class="sub">${sub}</span><button class="icon-btn" data-close aria-label="닫기">${IC.x}</button></div>
+  <div class="drawer-body">
+   <div class="f-row"><label for="ue-nm">이름</label><input class="input" id="ue-nm" value="${u.name}"></div>
+   <div class="f-row"><label for="ue-email">이메일</label><input class="input" id="ue-email" value="${u.email}" disabled style="background:var(--sunken)"></div>
+   <div class="f-row"><label for="ue-scope">담당 매장</label><select class="select" id="ue-scope">${scopeOptions(u.scope)}</select></div>
+   ${owner?'':rolePermHtml(self)}
   </div>
-  <div class="modal-foot"><span class="grow"></span><button class="btn" data-close>취소</button><button class="btn btn-primary" id="ue-ok">저장</button></div>`,
- {width:'420px',onMount:ov=>ov.querySelector('#ue-ok').onclick=()=>{u.name=ov.querySelector('#ue-nm').value.trim()||u.name;u.scope=ov.querySelector('#ue-scope').value;ov.remove();drawUsers();toast('저장했어요.')}});
+  <div class="drawer-foot"><button class="btn btn-primary" id="ue-ok">저장</button></div>`,
+ {onMount:wrap=>{
+  wrap.querySelector('.drawer').classList.add('user-drawer');
+  const rp=owner?null:mountRolePerm(wrap,u);
+  wrap.querySelector('#ue-ok').onclick=()=>{
+   /* TODO(API): 사용자 PUT { name, scope, role, perms } — 이 사용자에게만 적용 */
+   u.name=wrap.querySelector('#ue-nm').value.trim()||u.name;u.scope=wrap.querySelector('#ue-scope').value;
+   if(rp&&!self)Object.assign(u,rp.get());
+   wrap.remove();drawUsers();toast('저장했어요.');
+  };
+ }});
 }
 function openRolesDrawer(){
  let cur='admin';
@@ -1156,9 +1221,10 @@ function openRolesDrawer(){
   <div class="drawer-foot">${ro?`<span style="flex:1"></span><button class="btn" data-close>닫기</button>`:`<button class="btn" id="rd-preview" style="flex:1">이 역할로 화면 미리보기</button><button class="btn btn-primary" id="rd-save" style="flex:1">저장</button>`}</div>`,
  {onMount:wrap=>{
   const draw=()=>{
+   const own=USERS.filter(u=>u.role===cur&&u.perms).length;
    wrap.querySelector('#rd-body').innerHTML=`
     <div class="role-tabs">${['admin','viewer'].map(r=>`<button class="chip ${cur===r?'on':''}" data-rt="${r}">${ROLE_META[r][0]}<span class="cnt num">${USERS.filter(u=>u.role===r).length}명</span></button>`).join('')}</div>
-    <div class="sync-note">${IC.info}<span><b>${ROLE_META[cur][0]}</b> 역할의 기본 권한이에요. 바꾸면 이 역할의 모든 사용자에게 적용돼요.</span></div>
+    <div class="sync-note">${IC.info}<span><b>${ROLE_META[cur][0]}</b> 역할의 기본 권한이에요. 바꾸면 이 역할의 모든 사용자에게 적용돼요.${own?` 권한을 따로 설정한 ${own}명은 바뀌지 않아요.`:''}</span></div>
     <table class="perm-table"><thead><tr><th>페이지</th>${PERM_LV.map(l=>`<th>${l}</th>`).join('')}</tr></thead><tbody>
     ${PERM_PAGES.map(([pid,pname])=>`<tr><td>${pname}${pid==='users'?'<span class="sub">최고관리자 계정은 변경·삭제할 수 없어요.</span>':''}</td>
      ${PERM_LV.map((l,lv)=>`<td><span class="radio ${ROLE_PERMS[cur][pid]===lv?'on':''}"${ro?'':` data-perm="${pid}:${lv}" role="radio" tabindex="0"`}></span></td>`).join('')}</tr>`).join('')}
@@ -1170,7 +1236,7 @@ function openRolesDrawer(){
    });
   };
   draw();
-  const _rs=wrap.querySelector('#rd-save');if(_rs)_rs.onclick=()=>{wrap.remove();toast(`'${ROLE_META[cur][0]}' 권한을 저장했어요. ${USERS.filter(u=>u.role===cur).length}명에게 적용됐어요.`)};
+  const _rs=wrap.querySelector('#rd-save');if(_rs)_rs.onclick=()=>{wrap.remove();toast(`'${ROLE_META[cur][0]}' 권한을 저장했어요. ${USERS.filter(u=>u.role===cur&&!u.perms).length}명에게 적용됐어요.`)};
   const _rp=wrap.querySelector('#rd-preview');if(_rp)_rp.onclick=()=>{previewRole=cur;wrap.remove();if(!canSee(curPage))curPage='library';renderShell();showPage(curPage);toast(`${ROLE_META[cur][0]} 권한으로 화면을 미리보는 중이에요.`)};
  }});
 }
