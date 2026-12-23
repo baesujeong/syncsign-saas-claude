@@ -1775,11 +1775,12 @@ function moveCheck(prog,isNew,commit,recheck){
  const plan=progMovePlan(prog);
  if(!plan.moved.length)return commit(plan);
  /* 문구(2026-12-22 확정) — 화면 1개 선택 / 여러 개 모두 송출 중 / 여러 개 중 일부만 송출 중, 두 문장을 줄바꿈.
-    화면 이름은 쓰지 않고 개수만 쓴다. 기존 편성표를 수정하는 경우(목록 ⋯ 송출하기 · Drawer · 송출 중 편성표 저장)는 '새 일정' 대신 '이 일정' */
+    화면 이름은 쓰지 않고 개수만 쓴다. 기존 편성표를 수정하는 경우(목록 ⋯ 송출하기 · Drawer · 송출 중 편성표 저장)는 '새 일정' 대신 '이 일정'.
+    일부만 송출 중인 경우는 새 편성표에서도 항상 '이 일정' */
  const m=plan.moved.length,n=plan.total,dest=`${isNew?'새':'이'} 일정이 송출돼요.`,mb=`<b class="mv-em">${fmt(m)}개 화면</b>`;
  const desc=n===1?`선택한 화면이 현재 다른 편성일정에 송출 중이에요.<br>변경하면 기존 편성일정에서 즉시 제외되고, ${dest}`
   :m===n?`선택한 ${mb}이 다른 편성일정에서 송출 중이에요.<br>변경하면 기존 편성일정에서 즉시 제외되고, ${dest}`
-  :`선택된 ${fmt(n)}개 화면 중 ${mb}이 다른 편성일정에서 송출 중이에요.<br>변경하면 ${fmt(m)}개 화면은 기존 편성일정에서 즉시 제외되고, ${dest}`;
+  :`선택된 ${fmt(n)}개 화면 중 ${mb}이 다른 편성일정에서 송출 중이에요.<br>변경하면 ${fmt(m)}개 화면은 기존 편성일정에서 즉시 제외되고, 이 일정이 송출돼요.`;
  confirmDialog({title:'송출 화면을 변경할까요?',
   desc:(recheck?'<span class="mv-notice">확인하는 동안 다른 편성일정이 변경돼 대상 화면을 다시 계산했어요.</span>':'')+desc,
   confirmText:n===1?'변경':`${fmt(m)}개 화면 변경`,danger:true,cls:'mv-modal',width:'440px',onConfirm:()=>runMove(plan,isNew,commit)});
