@@ -1186,18 +1186,19 @@ function openInviteDrawer(){
   setTimeout(()=>inp.focus({preventScroll:true}),0);
  }});
 }
-/* 사용자 정보·권한 수정 Drawer — 초대 Drawer와 같은 구성.
+/* 사용자 정보 수정 Drawer — 초대 Drawer와 같은 구성.
    최고관리자는 역할·권한이 고정이라 표시하지 않고, 본인의 역할·권한은 잠근다(스스로 권한을 올리거나 접근을 잃는 것 방지). */
 function openUserEdit(u){
  const owner=u.role==='owner',self=!owner&&isMe(u);
- const sub=owner?'최고관리자는 모든 페이지를 편집할 수 있어요. 역할과 권한은 바꿀 수 없어요.'
-  :self?'내 역할과 권한은 직접 바꿀 수 없어요. 최고관리자에게 요청해 주세요.':'변경한 권한은 이 사용자에게만 적용돼요.';
+ const note=owner?'최고관리자의 역할과 권한은 바꿀 수 없어요.'
+  :self?'내 역할과 권한은 직접 바꿀 수 없어요. 최고관리자에게 요청해 주세요.':''; /* 역할·권한이 고정된 경우에만 이유를 안내 */
  openDrawer(`
-  <div class="drawer-head"><h2>사용자 정보·권한 수정</h2><span class="sub">${sub}</span><button class="icon-btn" data-close aria-label="닫기">${IC.x}</button></div>
+  <div class="drawer-head"><h2>사용자 정보 수정</h2><button class="icon-btn" data-close aria-label="닫기">${IC.x}</button></div>
   <div class="drawer-body">
    <div class="f-row"><label for="ue-nm">이름</label><input class="input" id="ue-nm" value="${u.name}"></div>
    <div class="f-row"><label for="ue-email">이메일</label><input class="input" id="ue-email" value="${u.email}" disabled style="background:var(--sunken)"></div>
    <div class="f-row"><label for="ue-scope">담당 매장</label><select class="select" id="ue-scope">${scopeOptions(u.scope)}</select></div>
+   ${note?`<div class="sync-note">${IC.info}<span>${note}</span></div>`:''}
    ${owner?'':rolePermHtml(self)}
   </div>
   <div class="drawer-foot"><button class="btn btn-primary" id="ue-ok">저장</button></div>`,
